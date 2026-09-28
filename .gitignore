@@ -1,0 +1,9 @@
+build/
+cmake-build-*/
+.idea/
+.vscode/
+*.o
+*.out
+# imagens geradas (mantenha apenas output/.gitkeep)
+output/*
+!output/.gitkeep
