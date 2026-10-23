@@ -26,12 +26,6 @@ Documento de apoio ao [README](../README.md): estrutura do código, fluxo de tra
 
 Detalhes de cada pasta em [`src/README.md`](../src/README.md).
 
-### Diagrama de classes
-
-![Diagrama de classes UML do motor](imagens/arquitetura.png)
-
-Fonte do diagrama: [`arquitetura.dot`](arquitetura.dot).
-
 ## Fluxo de trabalho em equipe
 
 - Cada pessoa é dona de uma área e mexe principalmente nas suas pastas, para evitar conflitos.
