@@ -19,9 +19,7 @@ Documento de apoio ao [README](../README.md): estrutura do código, fluxo de tra
 │   ├── io/          # Image (escrita PPM); leitura de malhas/texturas a implementar
 │   └── ui/          # pick e interface gráfica
 ├── assets/          # texturas e malhas
-├── scenes/          # descrição/configuração de cenas
-├── docs/            # relatório, diagramas, prints
-├── imagens/         # imagem de referência do cenário final
+├── docs/            # planejamento, relatório e imagens (docs/imagens)
 ├── output/          # imagens renderizadas (ignoradas pelo git)
 └── tests/           # testes automatizados (ctest)
 ```
@@ -102,7 +100,7 @@ Marque `[x]` ao concluir. Responsável sugerido entre parênteses (A/B/C). As fa
 - [x] 8 materiais distintos
 - [x] Todos os vértices da cena no primeiro octante
 - [x] Testes automatizados (interseções, câmera, raio de sombra) com `ctest`
-- [x] Imagem de referência do cenário final em `imagens/`
+- [x] Imagem de referência do cenário final em `docs/imagens/`
 
 ### Fase 2: Transformações (A)
 - [ ] Mat4 e Vec4 (coordenadas homogêneas) em `math/`
@@ -133,7 +131,7 @@ Marque `[x]` ao concluir. Responsável sugerido entre parênteses (A/B/C). As fa
 - [ ] Ampliar a cafeteria: cadeiras, mais mesas, prateleiras, quadros, vitrine de doces, xícaras com café
 - [ ] Revisar coerência temática e posição dos objetos
 - [ ] Reconferir primeiro octante para todos os vértices após transformações
-- [ ] Mover a descrição da cena para `scenes/` (arquivo de configuração) em vez de código
+- [ ] Ler a descrição da cena de um arquivo de configuração (criar a pasta `scenes/` nesse momento) em vez de código
 
 ### Fase 6: Interatividade (C)
 - [ ] Função de pick: dado um pixel, identificar e informar o objeto atingido

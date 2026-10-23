@@ -7,13 +7,13 @@
 Cafeteria 3D renderizada por **ray casting** em **C++17**, escrita do zero, sem bibliotecas gráficas.
 
 > **Disciplina:** Computação Gráfica I
-> **Instituição:** _preencher_
-> **Professor(a):** _preencher_
-> **Semestre:** _preencher_
+> **Instituição:** Universidade Federal do Ceará (UFC)
+> **Professor(a):** Creto Augusto Vidal
+> **Semestre:** 2026.2
 
-![Cafeteria renderizada por ray casting](docs/coffee-base.png)
+![Cafeteria renderizada por ray casting](docs/imagens/coffee-base.png)
 
-_Renderização atual do motor (500x500)._ Imagem de referência do cenário final em [`imagens/cafeteria-referencia.png`](imagens/cafeteria-referencia.png).
+_Renderização atual do motor (500x500)._ Imagem de referência do cenário final em [`docs/imagens/cafeteria-referencia.png`](docs/imagens/cafeteria-referencia.png).
 
 ---
 
