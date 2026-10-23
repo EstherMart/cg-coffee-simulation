@@ -1,10 +1,32 @@
 #include <iostream>
 
-#include "math/Vec3.h"
+#include "camera/Camera.h"
+#include "render/Renderer.h"
+#include "scene/CoffeeShop.h"
+
+namespace {
+constexpr int kImageSize = 500;
+const char* const kOutputPath = "output/coffee.ppm";
+}  // namespace
 
 int main() {
-    // TODO: montar cena, camera, luzes e chamar o ray caster (ver README).
-    Vec3 v(1, 2, 3);
-    std::cout << "cg-coffee-simulation | |v| = " << length(v) << "\n";
+    const Scene scene = buildCoffeeShop();
+
+    Camera camera;
+    camera.eye = {3.3, 1.9, 5.8};
+    camera.at = {3.1, 1.0, 1.5};
+    camera.up = {0, 1, 0};
+    camera.focalDistance = 1.0;
+    camera.xmin = -0.7;
+    camera.xmax = 0.7;
+    camera.ymin = -0.7;
+    camera.ymax = 0.7;
+
+    const Image image = render(scene, camera, kImageSize, kImageSize);
+    if (!image.writePpm(kOutputPath)) {
+        std::cerr << "Erro: nao foi possivel gravar " << kOutputPath << "\n";
+        return 1;
+    }
+    std::cout << "Imagem gravada em " << kOutputPath << "\n";
     return 0;
 }

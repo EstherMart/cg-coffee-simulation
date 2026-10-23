@@ -1,0 +1,32 @@
+#pragma once
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "geometry/Shape.h"
+#include "lighting/Light.h"
+#include "scene/Material.h"
+
+struct SceneObject {
+    std::string name;
+    std::unique_ptr<Shape> shape;
+    Material material;
+};
+
+class Scene {
+public:
+    Color ambientLight{0.2, 0.2, 0.2};
+    std::vector<PointLight> lights;
+
+    // Adiciona um objeto e retorna um ponteiro para ele (valido enquanto a cena existir).
+    const SceneObject* add(std::string name, std::unique_ptr<Shape> shape, const Material& material);
+
+    // Objeto mais proximo atingido pelo raio em [tMin, tMax), ou nullptr.
+    const SceneObject* closestHit(const Ray& ray, double tMin, double tMax, HitRecord& hit) const;
+
+    // Verdadeiro se algum objeto bloqueia o raio antes de `maxDistance` (raio de sombra).
+    bool isOccluded(const Ray& ray, double tMin, double maxDistance) const;
+
+private:
+    std::vector<std::unique_ptr<SceneObject>> objects_;
+};

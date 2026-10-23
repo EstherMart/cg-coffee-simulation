@@ -1,0 +1,76 @@
+#include <memory>
+
+#include "Check.h"
+#include "geometry/Cone.h"
+#include "geometry/Cylinder.h"
+#include "geometry/Sphere.h"
+#include "geometry/TriangleMesh.h"
+
+namespace {
+constexpr double kFar = 1e9;
+
+bool cast(const Shape& shape, const Vec3& origin, const Vec3& direction, HitRecord& hit) {
+    return shape.intersect({origin, normalize(direction)}, 1e-4, kFar, hit);
+}
+
+void sphereHitAndMiss() {
+    const Sphere sphere({0, 0, 0}, 1);
+    HitRecord hit;
+    CHECK(cast(sphere, {0, 0, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    CHECK_NEAR(hit.normal.z, 1.0);
+    CHECK(!cast(sphere, {0, 2, 5}, {0, 0, -1}, hit));
+}
+
+void cylinderSideAndCap() {
+    const Cylinder cylinder({0, 0, 0}, 1, 2);
+    HitRecord hit;
+    CHECK(cast(cylinder, {5, 1, 0}, {-1, 0, 0}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    CHECK_NEAR(hit.normal.x, 1.0);
+
+    CHECK(cast(cylinder, {0, 5, 0}, {0, -1, 0}, hit));  // tampa superior
+    CHECK_NEAR(hit.t, 3.0);
+    CHECK_NEAR(hit.normal.y, 1.0);
+
+    CHECK(!cast(cylinder, {5, 3, 0}, {-1, 0, 0}, hit));  // acima do topo
+}
+
+void coneSideAndBase() {
+    const Cone cone({0, 0, 0}, 1, 2);  // apice em (0, 2, 0)
+    HitRecord hit;
+    CHECK(cast(cone, {5, 0.5, 0}, {-1, 0, 0}, hit));  // raio em y = 0.5 vale 0.75
+    CHECK_NEAR(hit.point.x, 0.75);
+
+    CHECK(cast(cone, {0, -5, 0}, {0, 1, 0}, hit));  // base
+    CHECK_NEAR(hit.t, 5.0);
+    CHECK_NEAR(hit.normal.y, -1.0);
+
+    CHECK(!cast(cone, {5, 2.5, 0}, {-1, 0, 0}, hit));  // acima do apice
+}
+
+void boxFaces() {
+    const TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    HitRecord hit;
+    CHECK(cast(box, {0.5, 0.5, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    CHECK_NEAR(std::abs(hit.normal.z), 1.0);
+    CHECK(!cast(box, {2, 0.5, 5}, {0, 0, -1}, hit));
+}
+
+void closestHitKeepsNearest() {
+    const TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    HitRecord hit;
+    // Com tMax abaixo da primeira face, nada deve ser aceito.
+    CHECK(!box.intersect({{0.5, 0.5, 5}, {0, 0, -1}}, 1e-4, 3.0, hit));
+}
+}  // namespace
+
+int main() {
+    sphereHitAndMiss();
+    cylinderSideAndCap();
+    coneSideAndBase();
+    boxFaces();
+    closestHitKeepsNearest();
+    return 0;
+}
