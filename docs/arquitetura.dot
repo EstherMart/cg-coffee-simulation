@@ -1,0 +1,38 @@
+// Diagrama de classes UML simplificado. Regenerar:
+//   dot -Tpng -Gdpi=120 docs/arquitetura.dot -o docs/imagens/arquitetura.png
+digraph engine {
+    rankdir=TB;
+    nodesep=0.5; ranksep=0.6;
+    node [shape=record, fontname="Helvetica", fontsize=12, style=filled, fillcolor="#f5f5f5"];
+    edge [fontname="Helvetica", fontsize=10, color="#444444"];
+
+    Renderer     [label="{Renderer|+ render()}"];
+    Camera       [label="{Camera|+ rayThrough()}"];
+    Scene        [label="{Scene|+ closestHit()\l+ isOccluded()\l}"];
+    SceneObject  [label="{SceneObject}"];
+    Material     [label="{Material}"];
+    PointLight   [label="{PointLight}"];
+    Shape        [label="{\<\<abstrata\>\>\nShape|+ intersect()}"];
+    Sphere       [label="{Sphere}"];
+    Cylinder     [label="{Cylinder}"];
+    Cone         [label="{Cone}"];
+    TriangleMesh [label="{TriangleMesh}"];
+
+    // Herança
+    edge [arrowhead=empty];
+    Sphere -> Shape; Cylinder -> Shape; Cone -> Shape; TriangleMesh -> Shape;
+
+    // Composição e agregação (losango no lado do "todo")
+    edge [arrowhead=none, arrowtail=diamond, dir=both];
+    Scene -> SceneObject [taillabel="1", headlabel="*"];
+    SceneObject -> Shape [taillabel="1", headlabel="1"];
+    Scene -> PointLight [arrowtail=odiamond, taillabel="1", headlabel="*"];
+
+    // Associação
+    edge [arrowtail=none, arrowhead=vee, dir=forward];
+    SceneObject -> Material;
+
+    // Dependência
+    edge [style=dashed];
+    Renderer -> Scene; Renderer -> Camera;
+}

@@ -1,50 +1,53 @@
-# cg-coffee-simulation
+<h1 align="center">☕ cg-coffee-simulation</h1>
 
-![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)
-![CMake](https://img.shields.io/badge/CMake-%E2%89%A53.16-064F8C?logo=cmake&logoColor=white)
-![Sem dependências](https://img.shields.io/badge/depend%C3%AAncias-nenhuma-success)
+<p align="center">
+  Uma cafeteria 3D renderizada por <b>ray casting</b>, escrita do zero em <b>C++17</b>, sem bibliotecas gráficas.
+</p>
 
-Cafeteria 3D renderizada por **ray casting** em **C++17**, escrita do zero, sem bibliotecas gráficas.
+<p align="center">
+  <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white">
+  <img alt="CMake" src="https://img.shields.io/badge/CMake-%E2%89%A53.16-064F8C?logo=cmake&logoColor=white">
+  <img alt="Sem dependências" src="https://img.shields.io/badge/depend%C3%AAncias-nenhuma-success">
+  <img alt="Testes" src="https://img.shields.io/badge/testes-ctest-brightgreen">
+  <img alt="Status" src="https://img.shields.io/badge/status-em%20desenvolvimento-orange">
+</p>
 
-> **Disciplina:** Computação Gráfica I
-> **Instituição:** Universidade Federal do Ceará (UFC)
-> **Professor(a):** Creto Augusto Vidal
-> **Semestre:** 2026.2
+<p align="center">
+  <img src="docs/imagens/coffee-base.png" alt="Cafeteria renderizada por ray casting" width="480">
+</p>
 
-![Cafeteria renderizada por ray casting](docs/imagens/coffee-base.png)
-
-_Renderização atual do motor (500x500)._ Imagem de referência do cenário final em [`docs/imagens/cafeteria-referencia.png`](docs/imagens/cafeteria-referencia.png).
+<p align="center"><i>Renderização atual do motor (500x500).</i></p>
 
 ---
 
-## Sobre o projeto
+## 📖 Sobre o projeto
 
-Cada pixel da imagem dispara um raio a partir da câmera. O objeto mais próximo atingido é sombreado pelo modelo de Phong, e um raio de sombra é lançado até cada luz para decidir se ela ilumina o ponto.
+Trabalho final de Computação Gráfica I: um cenário de **cafeteria** com balcão de mármore, máquina de café, banquetas, mesas com luminárias pendentes e xícaras, montado com esferas, cilindros, cones e malhas de triângulos.
 
-O cenário é uma cafeteria com balcão de mármore, máquina de café, banquetas, mesa com luminária pendente e xícaras, montada com esferas, cilindros, cones e malhas de triângulos. O motor é uma biblioteca pequena e legível, com cada área em uma pasta própria.
+Cada pixel dispara um raio a partir da câmera. O objeto mais próximo atingido é sombreado pelo modelo de Phong, e um raio de sombra é lançado até cada luz para decidir se ela ilumina o ponto. Tudo é calculado na CPU, sem OpenGL, Raylib ou qualquer outra dependência.
 
-## Funcionalidades implementadas
+## ✨ Funcionalidades implementadas
 
-### Núcleo e geometria
+### 🔷 Núcleo e geometria
 - **Vec3**: operações vetoriais, produto escalar e vetorial, reflexão.
 - **Ray** e **HitRecord**: raio e resultado de interseção.
 - **Esfera**, **cilindro** (com tampas) e **cone** (com base): interseção analítica.
 - **Malha de triângulos**: interseção de Möller-Trumbore, com fábricas de caixa e quadrilátero.
 
-### Iluminação e materiais
+### 💡 Iluminação e materiais
 - **Material** com coeficientes Ka, Kd, Ks e brilho (8 materiais na cena).
 - **Luz ambiente** e **luz pontual**.
 - **Modelo de Phong**: componentes ambiente, difusa e especular.
 - **Sombras** por raio de sombra.
 
-### Câmera e imagem
+### 🎥 Câmera e imagem
 - **Câmera em perspectiva** com Eye, At, Up, distância focal e janela (xmin, xmax, ymin, ymax).
 - **Imagem 500x500** gravada em PPM.
 
-### Qualidade
+### ✅ Qualidade
 - **Testes automatizados** das interseções, da câmera e dos raios de sombra, executados com `ctest`.
 
-## Como compilar e rodar
+## 🛠️ Como compilar e rodar
 
 ### Pré-requisitos
 - `g++` com suporte a C++17
@@ -54,7 +57,7 @@ O cenário é uma cafeteria com balcão de mármore, máquina de café, banqueta
 
 ```bash
 # 1. Clonar
-git clone https://github.com/<usuario>/cg-coffee-simulation.git
+git clone https://github.com/EstherMart/cg-coffee-simulation.git
 cd cg-coffee-simulation
 
 # 2. Compilar
@@ -72,7 +75,6 @@ cd ..
 
 A imagem é gravada em `output/coffee.ppm`. Para converter para PNG: `convert output/coffee.ppm output/coffee.png` (ImageMagick).
 
-## Documentação
+---
 
-- [`docs/PLANEJAMENTO.md`](docs/PLANEJAMENTO.md): estrutura do código, requisitos da disciplina e roadmap.
-- [`src/README.md`](src/README.md): conteúdo de cada pasta do código.
+Roadmap, requisitos da disciplina e estrutura do código em [`docs/PLANEJAMENTO.md`](docs/PLANEJAMENTO.md).
