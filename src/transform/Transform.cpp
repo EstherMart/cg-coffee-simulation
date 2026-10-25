@@ -1,5 +1,7 @@
 #include "transform/Transform.h"
 
+#include <cmath>
+
 Mat4 translate(double dx, double dy, double dz) {
     Mat4 t = Mat4::identity();
     t.m[0][3] = dx;
@@ -19,3 +21,42 @@ Mat4 scale(double sx, double sy, double sz) {
 }
 
 Mat4 scale(double s) { return scale(s, s, s); }
+
+namespace {
+constexpr double kPi = 3.14159265358979323846;
+
+double toRadians(double degrees) { return degrees * kPi / 180.0; }
+}  // namespace
+
+Mat4 rotateX(double degrees) {
+    const double c = std::cos(toRadians(degrees));
+    const double s = std::sin(toRadians(degrees));
+    Mat4 r = Mat4::identity();
+    r.m[1][1] = c;
+    r.m[1][2] = -s;
+    r.m[2][1] = s;
+    r.m[2][2] = c;
+    return r;
+}
+
+Mat4 rotateY(double degrees) {
+    const double c = std::cos(toRadians(degrees));
+    const double s = std::sin(toRadians(degrees));
+    Mat4 r = Mat4::identity();
+    r.m[0][0] = c;
+    r.m[0][2] = s;
+    r.m[2][0] = -s;
+    r.m[2][2] = c;
+    return r;
+}
+
+Mat4 rotateZ(double degrees) {
+    const double c = std::cos(toRadians(degrees));
+    const double s = std::sin(toRadians(degrees));
+    Mat4 r = Mat4::identity();
+    r.m[0][0] = c;
+    r.m[0][1] = -s;
+    r.m[1][0] = s;
+    r.m[1][1] = c;
+    return r;
+}

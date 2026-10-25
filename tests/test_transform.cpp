@@ -1,3 +1,5 @@
+#include <initializer_list>
+
 #include "Check.h"
 #include "transform/Transform.h"
 
@@ -31,11 +33,53 @@ void translateTimesScaleScalesFirst() {
     // Na ordem oposta a translacao tambem seria escalada: (1 + 10) * 2 = 22.
     checkVec3Near((scale(2, 2, 2) * translate(10, 0, 0)).applyToPoint({1, 1, 1}), {22, 2, 2});
 }
+
+void checkMat4Near(const Mat4& a, const Mat4& b) {
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) CHECK_NEAR(a.m[i][j], b.m[i][j]);
+    }
+}
+
+// Criterio #5: rotateZ(90) leva (1, 0, 0) em (0, 1, 0); analogos para x e y
+// (regra da mao direita: x -> y -> z -> x).
+void quarterTurnsMapAxes() {
+    checkVec3Near(rotateZ(90).applyToVector({1, 0, 0}), {0, 1, 0});
+    checkVec3Near(rotateX(90).applyToVector({0, 1, 0}), {0, 0, 1});
+    checkVec3Near(rotateY(90).applyToVector({0, 0, 1}), {1, 0, 0});
+    checkVec3Near(rotateZ(-90).applyToVector({1, 0, 0}), {0, -1, 0});
+    checkVec3Near(rotateX(180).applyToPoint({0, 1, 0}), {0, -1, 0});
+    // O eixo da rotacao fica parado.
+    checkVec3Near(rotateY(37).applyToVector({0, 2, 0}), {0, 2, 0});
+}
+
+// Criterio #5: rotacao preserva comprimento de vetores.
+void rotationPreservesLength() {
+    const Vec3 v(1, -2, 3);
+    for (double angle : {17.0, 45.0, 123.0, -250.0}) {
+        CHECK_NEAR(length(rotateX(angle).applyToVector(v)), length(v));
+        CHECK_NEAR(length(rotateY(angle).applyToVector(v)), length(v));
+        CHECK_NEAR(length(rotateZ(angle).applyToVector(v)), length(v));
+    }
+    CHECK_NEAR((rotateX(30) * rotateY(60) * rotateZ(-45)).determinant(), 1.0);
+}
+
+// Criterio #5: rotateY(a) * rotateY(-a) == I.
+void oppositeRotationsCancel() {
+    for (double angle : {30.0, 90.0, 211.5}) {
+        checkMat4Near(rotateY(angle) * rotateY(-angle), Mat4::identity());
+        checkMat4Near(rotateX(angle) * rotateX(-angle), Mat4::identity());
+        checkMat4Near(rotateZ(angle) * rotateZ(-angle), Mat4::identity());
+        checkMat4Near(rotateY(-angle), rotateY(angle).inverse());
+    }
+}
 }  // namespace
 
 int main() {
     translateMovesPointsNotVectors();
     scaleMultipliesEachCoordinate();
     translateTimesScaleScalesFirst();
+    quarterTurnsMapAxes();
+    rotationPreservesLength();
+    oppositeRotationsCancel();
     return 0;
 }
