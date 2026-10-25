@@ -1,7 +1,9 @@
+#include <cmath>
 #include <initializer_list>
 #include <stdexcept>
 
 #include "Check.h"
+#include "geometry/TriangleMesh.h"
 #include "transform/Transform.h"
 
 namespace {
@@ -139,6 +141,76 @@ void rotateAroundZeroAxisThrows() {
     }
     CHECK(threw);
 }
+// Criterio #12: cisalhamento xy com fator 1 leva (0, 1, 0) em (1, 1, 0); cada
+// shearAB desloca so a coordenada A, por k vezes a coordenada B.
+void shearDisplacesOneCoordinateByAnother() {
+    checkVec3Near(shearXY(1).applyToPoint({0, 1, 0}), {1, 1, 0});
+    const Vec3 p(1, 2, 3);
+    checkVec3Near(shearXY(2).applyToPoint(p), {1 + 2 * 2, 2, 3});
+    checkVec3Near(shearXZ(2).applyToPoint(p), {1 + 2 * 3, 2, 3});
+    checkVec3Near(shearYX(2).applyToPoint(p), {1, 2 + 2 * 1, 3});
+    checkVec3Near(shearYZ(2).applyToPoint(p), {1, 2 + 2 * 3, 3});
+    checkVec3Near(shearZX(2).applyToPoint(p), {1, 2, 3 + 2 * 1});
+    checkVec3Near(shearZY(-0.5).applyToPoint(p), {1, 2, 3 - 0.5 * 2});
+    // Parte linear: vetores sofrem o mesmo deslocamento.
+    checkVec3Near(shearXY(1).applyToVector({0, 1, 0}), {1, 1, 0});
+}
+
+// Criterio #12: pontos no plano de referencia (B = 0 em shearAB) nao se movem.
+void shearKeepsReferencePlaneFixed() {
+    for (double k : {1.0, -2.5, 0.3}) {
+        for (double a : {-1.0, 0.0, 2.0}) {
+            for (double b : {-3.0, 0.5, 4.0}) {
+                checkVec3Near(shearXY(k).applyToPoint({a, 0, b}), {a, 0, b});
+                checkVec3Near(shearZY(k).applyToPoint({a, 0, b}), {a, 0, b});
+                checkVec3Near(shearXZ(k).applyToPoint({a, b, 0}), {a, b, 0});
+                checkVec3Near(shearYZ(k).applyToPoint({a, b, 0}), {a, b, 0});
+                checkVec3Near(shearYX(k).applyToPoint({0, a, b}), {0, a, b});
+                checkVec3Near(shearZX(k).applyToPoint({0, a, b}), {0, a, b});
+            }
+        }
+    }
+}
+
+// Cisalhamento preserva volume e se desfaz com o fator oposto.
+void shearPreservesVolumeAndInverts() {
+    for (Mat4 (*shear)(double) : {shearXY, shearXZ, shearYX, shearYZ, shearZX, shearZY}) {
+        CHECK_NEAR(shear(1.7).determinant(), 1.0);
+        checkMat4Near(shear(1.7) * shear(-1.7), Mat4::identity());
+        checkMat4Near(shear(0), Mat4::identity());
+    }
+}
+
+bool castAt(const TriangleMesh& mesh, const Vec3& origin, const Vec3& direction, HitRecord& hit) {
+    return mesh.intersect({origin, normalize(direction)}, 1e-4, 1e9, hit);
+}
+
+// Criterio #12: caixa cisalhada continua sendo atingida corretamente. Com
+// shearXY(1) o cubo [0, 1]^3 vira um paralelepipedo: x vai de y ate y + 1.
+void shearedBoxIsHitCorrectly() {
+    TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    box.transform(shearXY(1));
+    const double h = std::sqrt(0.5);
+    HitRecord hit;
+    // Topo (y = 1) agora em x de 1 a 2: fora do cubo original.
+    CHECK(castAt(box, {1.5, 5, 0.5}, {0, -1, 0}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    // Face +X inclinada (x = 1 + y): em y = 0.5 fica em x = 1.5.
+    CHECK(castAt(box, {5, 0.5, 0.5}, {-1, 0, 0}, hit));
+    CHECK_NEAR(hit.t, 3.5);
+    checkVec3Near(hit.normal, {h, -h, 0});
+    // Face -X inclinada (x = y): descendo em x = 0.25, bate em y = 0.25.
+    CHECK(castAt(box, {0.25, 5, 0.5}, {0, -1, 0}, hit));
+    CHECK_NEAR(hit.point.y, 0.25);
+    checkVec3Near(hit.normal, {-h, h, 0});
+    // Faces z continuam onde estavam, com a mesma normal.
+    CHECK(castAt(box, {1.2, 0.5, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 0, 1});
+    // Canto que o cisalhamento esvaziou: o cubo original seria atingido aqui.
+    CHECK(!castAt(box, {0.1, 0.9, 5}, {0, 0, -1}, hit));
+}
 }  // namespace
 
 int main() {
@@ -154,5 +226,9 @@ int main() {
     rotateAroundPivotRotatesAroundPivot();
     rotateAroundPreservesLengthAndInverts();
     rotateAroundZeroAxisThrows();
+    shearDisplacesOneCoordinateByAnother();
+    shearKeepsReferencePlaneFixed();
+    shearPreservesVolumeAndInverts();
+    shearedBoxIsHitCorrectly();
     return 0;
 }

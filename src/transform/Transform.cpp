@@ -67,3 +67,19 @@ Mat4 rotateAround(const Vec3& axis, double degrees, const Vec3& pivot) {
     const Mat4 r = Quaternion::fromAxisAngle(axis, degrees).toMat4();
     return translate(pivot) * r * translate(-pivot);
 }
+
+namespace {
+// Identidade com m[row][column] = k: a coordenada `row` desloca k * `column`.
+Mat4 shearMatrix(int row, int column, double k) {
+    Mat4 s = Mat4::identity();
+    s.m[row][column] = k;
+    return s;
+}
+}  // namespace
+
+Mat4 shearXY(double k) { return shearMatrix(0, 1, k); }
+Mat4 shearXZ(double k) { return shearMatrix(0, 2, k); }
+Mat4 shearYX(double k) { return shearMatrix(1, 0, k); }
+Mat4 shearYZ(double k) { return shearMatrix(1, 2, k); }
+Mat4 shearZX(double k) { return shearMatrix(2, 0, k); }
+Mat4 shearZY(double k) { return shearMatrix(2, 1, k); }

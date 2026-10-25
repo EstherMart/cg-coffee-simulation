@@ -328,12 +328,6 @@ bool rejects(const std::function<void()>& action) {
     return false;
 }
 
-Mat4 shearXY(double k) {
-    Mat4 m = Mat4::identity();
-    m.m[0][1] = k;  // x' = x + k y
-    return m;
-}
-
 // Criterio #10: escala nao uniforme em esfera e rejeitada; cisalhamento,
 // projecao e matriz singular tambem, nas tres formas, sem alterar a forma.
 void nonShapePreservingTransformsAreRejected() {
@@ -354,6 +348,18 @@ void nonShapePreservingTransformsAreRejected() {
     Cone cone({0, 0, 0}, 1, 2);
     CHECK(rejects([&] { cone.transform(scale(1, 1, 3)); }));
     CHECK(rejects([&] { cone.transform(shearXY(-1)); }));
+    checkBox(cone.bounds(), {-1, 0, -1}, {1, 2, 1});
+
+    // Criterio #12: cisalhamento em qualquer par de eixos vale so para malhas.
+    for (Mat4 (*shear)(double) : {shearXY, shearXZ, shearYX, shearYZ, shearZX, shearZY}) {
+        CHECK(rejects([&] { sphere.transform(shear(0.5)); }));
+        CHECK(rejects([&] { cylinder.transform(shear(0.5)); }));
+        CHECK(rejects([&] { cone.transform(shear(0.5)); }));
+        TriangleMesh mesh = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+        mesh.transform(shear(0.5));  // aceita
+    }
+    checkBox(sphere.bounds(), {-1, -1, -1}, {1, 1, 1});
+    checkBox(cylinder.bounds(), {-1, 0, -1}, {1, 2, 1});
     checkBox(cone.bounds(), {-1, 0, -1}, {1, 2, 1});
 }
 
