@@ -41,3 +41,11 @@ Mat4 shearYX(double k);
 Mat4 shearYZ(double k);
 Mat4 shearZX(double k);
 Mat4 shearZY(double k);
+
+// Espelho (1.4.5) em relacao ao plano que passa por `point` com normal `normal`
+// (qualquer comprimento nao nulo): p' = p - 2 ((p - point) . n) n, n unitaria.
+// Pontos sobre o plano ficam fixos, aplicar duas vezes volta ao original e
+// det = -1. E rigido, entao esfera, cilindro e cone aceitam; malhas reordenam
+// as faces para a normal continuar para fora. Lanca std::invalid_argument se
+// a normal for nula.
+Mat4 mirror(const Vec3& point, const Vec3& normal);

@@ -3,6 +3,9 @@
 #include <stdexcept>
 
 #include "Check.h"
+#include "geometry/Cone.h"
+#include "geometry/Cylinder.h"
+#include "geometry/Sphere.h"
 #include "geometry/TriangleMesh.h"
 #include "transform/Transform.h"
 
@@ -211,6 +214,103 @@ void shearedBoxIsHitCorrectly() {
     // Canto que o cisalhamento esvaziou: o cubo original seria atingido aqui.
     CHECK(!castAt(box, {0.1, 0.9, 5}, {0, 0, -1}, hit));
 }
+// Criterio #13: espelhar duas vezes volta ao original (normal sem normalizar).
+void mirrorTwiceIsIdentity() {
+    const Vec3 planes[3][2] = {{{0, 0, 0}, {1, 0, 0}}, {{3, 1, 2}, {1, 2, -2}}, {{-1, 4, 0}, {0, 0, 5}}};
+    for (const auto& plane : planes) {
+        const Mat4 m = mirror(plane[0], plane[1]);
+        checkMat4Near(m * m, Mat4::identity());
+    }
+}
+
+// Criterio #13: pontos sobre o plano nao se movem; os de fora vao para o lado
+// oposto, a mesma distancia.
+void mirrorKeepsPointsOnPlane() {
+    const Vec3 point(3, 1, 2);
+    const Vec3 normal(1, 2, -2);  // comprimento 3
+    const Vec3 u(2, -1, 0), w(2, 2, 3);  // perpendiculares a normal
+    const Mat4 m = mirror(point, normal);
+    for (double a : {-2.0, 0.0, 1.5}) {
+        for (double b : {-1.0, 0.0, 3.0}) {
+            const Vec3 onPlane = point + u * a + w * b;
+            checkVec3Near(m.applyToPoint(onPlane), onPlane);
+            checkVec3Near(m.applyToPoint(onPlane + normal * 0.7), onPlane - normal * 0.7);
+        }
+    }
+}
+
+// Criterio #13: determinante da matriz de espelho e -1.
+void mirrorDeterminantIsMinusOne() {
+    CHECK_NEAR(mirror({0, 0, 0}, {1, 0, 0}).determinant(), -1.0);
+    CHECK_NEAR(mirror({3, 1, 2}, {1, 2, -2}).determinant(), -1.0);
+    CHECK_NEAR(mirror({-1, 4, 0}, {0.1, -0.3, 5}).determinant(), -1.0);
+}
+
+// Casos conhecidos: plano x = 0 e scale(-1, 1, 1); plano x = 2 leva x em 4 - x;
+// plano x = y troca x e y. Vetores ignoram o ponto do plano.
+void mirrorKnownPlanes() {
+    checkMat4Near(mirror({0, 5, -3}, {2, 0, 0}), scale(-1, 1, 1));
+    const Mat4 atTwo = mirror({2, 0, 0}, {1, 0, 0});
+    checkVec3Near(atTwo.applyToPoint({3, 1, 1}), {1, 1, 1});
+    checkVec3Near(atTwo.applyToVector({3, 1, 1}), {-3, 1, 1});
+    const Mat4 diagonal = mirror({1, 1, 0}, {1, -1, 0});
+    checkVec3Near(diagonal.applyToPoint({1, 4, 7}), {4, 1, 7});
+}
+
+// Normal nula e tratada de forma explicita (excecao).
+void mirrorZeroNormalThrows() {
+    bool threw = false;
+    try {
+        (void)mirror({1, 1, 1}, {0, 0, 0});
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+// Criterio #13 (tarefa): malha espelhada em um plano inclinado continua com a
+// normal de cada face para fora. Cada face d da caixa vira m * d.
+void mirroredMeshKeepsOutwardNormals() {
+    const Mat4 m = mirror({3, 3, 0}, {1, 1, 0});  // plano x + y = 6
+    TriangleMesh box = TriangleMesh::box({1, 1, 1}, {2, 2, 2});
+    box.transform(m);
+    const Vec3 center = m.applyToPoint({1.5, 1.5, 1.5});
+    checkVec3Near(center, {4.5, 4.5, 1.5});
+    const Vec3 directions[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
+                                {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (const Vec3& d : directions) {
+        const Vec3 outward = m.applyToVector(d);
+        HitRecord hit;
+        CHECK(castAt(box, center + outward * 5, -outward, hit));
+        CHECK_NEAR(hit.t, 4.5);
+        checkVec3Near(hit.normal, outward);
+    }
+}
+
+// Espelho e rigido: esfera, cilindro e cone aceitam e vao para o lugar esperado.
+void mirrorIsAcceptedByQuadrics() {
+    const Mat4 wall = mirror({3, 0, 0}, {1, 0, 0});  // plano vertical x = 3
+    Sphere sphere({1, 2, 3}, 0.5);
+    sphere.transform(wall);
+    const AABB s = sphere.bounds();
+    checkVec3Near(s.min, {4.5, 1.5, 2.5});
+    checkVec3Near(s.max, {5.5, 2.5, 3.5});
+
+    Cylinder cylinder({1, 1, 1}, 0.5, 2);  // eixo y: continua vertical
+    cylinder.transform(wall);
+    checkVec3Near(cylinder.bounds().min, {4.5, 1, 0.5});
+    checkVec3Near(cylinder.bounds().max, {5.5, 3, 1.5});
+    HitRecord hit;
+    CHECK(cylinder.intersect({{5, 2, 5}, {0, 0, -1}}, 1e-4, 1e9, hit));
+    CHECK_NEAR(hit.t, 3.5);
+    checkVec3Near(hit.normal, {0, 0, 1});
+
+    // Plano x = y: o eixo y do cone vira o eixo x.
+    Cone cone({1, 0, 0}, 0.5, 2);
+    cone.transform(mirror({0, 0, 0}, {1, -1, 0}));
+    checkVec3Near(cone.bounds().min, {0, 0.5, -0.5});
+    checkVec3Near(cone.bounds().max, {2, 1.5, 0.5});
+}
 }  // namespace
 
 int main() {
@@ -230,5 +330,12 @@ int main() {
     shearKeepsReferencePlaneFixed();
     shearPreservesVolumeAndInverts();
     shearedBoxIsHitCorrectly();
+    mirrorTwiceIsIdentity();
+    mirrorKeepsPointsOnPlane();
+    mirrorDeterminantIsMinusOne();
+    mirrorKnownPlanes();
+    mirrorZeroNormalThrows();
+    mirroredMeshKeepsOutwardNormals();
+    mirrorIsAcceptedByQuadrics();
     return 0;
 }

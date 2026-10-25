@@ -1,6 +1,7 @@
 #include "transform/Transform.h"
 
 #include <cmath>
+#include <stdexcept>
 
 #include "math/Quaternion.h"
 
@@ -83,3 +84,16 @@ Mat4 shearYX(double k) { return shearMatrix(1, 0, k); }
 Mat4 shearYZ(double k) { return shearMatrix(1, 2, k); }
 Mat4 shearZX(double k) { return shearMatrix(2, 0, k); }
 Mat4 shearZY(double k) { return shearMatrix(2, 1, k); }
+
+Mat4 mirror(const Vec3& point, const Vec3& normal) {
+    const double len = length(normal);
+    if (!(len > 1e-12)) throw std::invalid_argument("normal do plano de espelho nula");
+    const Vec3 n = normal / len;
+    // Householder I - 2 n n^T, aplicado com o plano levado para a origem.
+    const double c[3] = {n.x, n.y, n.z};
+    Mat4 h = Mat4::identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) h.m[i][j] -= 2 * c[i] * c[j];
+    }
+    return translate(point) * h * translate(-point);
+}
