@@ -20,11 +20,12 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
 
     bool found = false;
     double limit = tMax;
+    // Retorna true se aceitou o ponto; quem chama preenche o UV.
     auto offer = [&](double t, const Vec3& normal) {
-        if (hit.accept(ray, t, normal, tMin, limit)) {
-            limit = t;
-            found = true;
-        }
+        if (!hit.accept(ray, t, normal, tMin, limit)) return false;
+        limit = t;
+        found = true;
+        return true;
     };
 
     // Superficie lateral: (distancia ao eixo)^2 = k^2 (sApex - s)^2, com k = raio/altura.
@@ -37,10 +38,14 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
     for (int i = 0; i < count; ++i) {
         const Vec3 p = ray.at(roots[i]);
         const double s = dot(p, axis_);
-        if (s >= sBase && s <= sApex) {
-            // Gradiente da equacao implicita.
-            offer(roots[i],
-                  normalize(perpendicular(p - base_, axis_) + axis_ * (k2 * (sApex - s))));
+        const Vec3 q = perpendicular(p - base_, axis_);
+        // Normal: gradiente da equacao implicita.
+        const Vec3 normal = normalize(q + axis_ * (k2 * (sApex - s)));
+        if (s >= sBase && s <= sApex && offer(roots[i], normal)) {
+            // UV lateral: u pelo angulo em volta do eixo, 0 no lado +X e crescendo pela
+            // regra da mao direita (ver axisFrame); v pela altura, 0 na base e 1 no apice.
+            hit.u = angleU(q, axisFrame(axis_));
+            hit.v = (s - sBase) / height_;
         }
     }
 
@@ -48,7 +53,10 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
     if (std::abs(dA) > 1e-12) {
         const double t = (sBase - dot(ray.origin, axis_)) / dA;
         const Vec3 q = perpendicular(ray.at(t) - base_, axis_);
-        if (dot(q, q) <= radius_ * radius_) offer(t, -axis_);
+        // UV da base: planar no disco, sem espelhar visto de fora (ver diskUv).
+        if (dot(q, q) <= radius_ * radius_ && offer(t, -axis_)) {
+            diskUv(q, axisFrame(axis_), radius_, false, hit);
+        }
     }
     return found;
 }

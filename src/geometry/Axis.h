@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "geometry/AABB.h"
+#include "geometry/HitRecord.h"
 
 // Auxiliares das formas com eixo (cilindro e cone).
 
@@ -48,4 +49,16 @@ inline double angleU(const Vec3& q, const AxisFrame& frame) {
     if (u < 0) u += 1;
     if (u >= 1) u -= 1;  // -0 arredondado
     return u;
+}
+
+// UV planar num disco (tampa ou base) de raio `radius`, com q relativo ao centro:
+// u, v = posicao no disco levada para [0, 1]. Orientado para nao espelhar visto de
+// fora: u cresce para r e v para b no disco voltado para +eixo, e para -b no voltado
+// para -eixo. Com eixo Y: topo visto de cima tem u para +X e v para -Z; base vista
+// de baixo tem u para +X e v para +Z.
+inline void diskUv(const Vec3& q, const AxisFrame& frame, double radius, bool facesAxis,
+                   HitRecord& hit) {
+    const double side = facesAxis ? 1.0 : -1.0;
+    hit.u = 0.5 + dot(q, frame.r) / (2 * radius);
+    hit.v = 0.5 + side * dot(q, frame.b) / (2 * radius);
 }
