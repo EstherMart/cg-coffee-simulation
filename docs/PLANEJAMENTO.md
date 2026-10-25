@@ -103,13 +103,13 @@ Marque `[x]` ao concluir. Responsável sugerido entre parênteses (A/B/C). As fa
 - [x] Imagem de referência do cenário final em `docs/imagens/`
 
 ### Fase 2: Transformações (A)
-- [ ] Mat4 e Vec4 (coordenadas homogêneas) em `math/`
-- [ ] Translação e escala
-- [ ] Rotação em torno de x, y e z
-- [ ] Rotação em torno de eixo arbitrário (quatérnios **ou** mudança de sistema de coordenadas)
-- [ ] Aplicar transformações às formas (cilindro e cone com orientação livre; instanciar objetos transformados)
-- [ ] Cisalhamento (+0.5)
-- [ ] Espelho em relação a plano arbitrário (+0.5)
+- [x] Mat4 e Vec4 (coordenadas homogêneas) em `math/`
+- [x] Translação e escala
+- [x] Rotação em torno de x, y e z
+- [x] Rotação em torno de eixo arbitrário (quatérnios **ou** mudança de sistema de coordenadas)
+- [x] Aplicar transformações às formas (cilindro e cone com orientação livre; instanciar objetos transformados)
+- [x] Cisalhamento (+0.5)
+- [x] Espelho em relação a plano arbitrário (+0.5)
 
 ### Fase 3: Texturas e malhas (A, C)
 - [ ] Leitura de imagem (PPM ou PNG) em `io/`
