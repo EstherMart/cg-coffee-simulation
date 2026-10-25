@@ -1,10 +1,14 @@
+#include <functional>
 #include <memory>
+#include <stdexcept>
 
 #include "Check.h"
 #include "geometry/Cone.h"
 #include "geometry/Cylinder.h"
+#include "geometry/Similarity.h"
 #include "geometry/Sphere.h"
 #include "geometry/TriangleMesh.h"
+#include "transform/Transform.h"
 
 namespace {
 constexpr double kFar = 1e9;
@@ -114,6 +118,253 @@ void meshBoundsIsMinMaxOfVertices() {
     checkBox(mesh.bounds(), {-3, -1, 0}, {2, 4, 7});
     checkBox(TriangleMesh::box({0.1, 0.2, 0.3}, {1, 2, 3}).bounds(), {0.1, 0.2, 0.3}, {1, 2, 3});
 }
+void checkVec3Near(const Vec3& a, const Vec3& b) {
+    CHECK_NEAR(a.x, b.x);
+    CHECK_NEAR(a.y, b.y);
+    CHECK_NEAR(a.z, b.z);
+}
+
+// Criterio #8: caixa transladada e atingida no novo lugar e nao no antigo.
+void translatedBoxIsHitInNewPlace() {
+    TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    box.transform(translate(3, 0, 0));
+    HitRecord hit;
+    CHECK(!cast(box, {0.5, 0.5, 5}, {0, 0, -1}, hit));
+    CHECK(cast(box, {3.5, 0.5, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 0, 1});
+}
+
+// Criterio #8: caixa rotacionada 45 graus em y e atingida com a normal esperada.
+void rotatedBoxHasExpectedNormal() {
+    TriangleMesh box = TriangleMesh::box({-0.5, -0.5, -0.5}, {0.5, 0.5, 0.5});
+    box.transform(rotateY(45));
+    // A face +X passa a olhar para (cos 45, 0, -sin 45).
+    const double h = std::sqrt(0.5);
+    const Vec3 faceNormal(h, 0, -h);
+    HitRecord hit;
+    CHECK(cast(box, faceNormal * 5, -faceNormal, hit));
+    CHECK_NEAR(hit.t, 4.5);
+    checkVec3Near(hit.normal, faceNormal);
+    // Um raio pelo eixo x, que pegaria a face +X antes de girar, agora bate na quina.
+    CHECK(cast(box, {5, 0, 0}, {-1, 0, 0}, hit));
+    CHECK_NEAR(hit.point.x, h);
+}
+
+// Criterio #8: bounds() reflete a malha transformada.
+void transformedMeshBoundsFollowVertices() {
+    TriangleMesh moved = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    moved.transform(translate(1, 2, 3));
+    checkBox(moved.bounds(), {1, 2, 3}, {2, 3, 4});
+
+    TriangleMesh rotated = TriangleMesh::box({-0.5, -0.5, -0.5}, {0.5, 0.5, 0.5});
+    rotated.transform(rotateY(45));
+    const double h = std::sqrt(0.5);
+    checkBox(rotated.bounds(), {-h, -0.5, -h}, {h, 0.5, h});
+
+    // Escala nao uniforme e permitida em malhas.
+    TriangleMesh stretched = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    stretched.transform(scale(2, 1, 0.5));
+    checkBox(stretched.bounds(), {0, 0, 0}, {2, 1, 0.5});
+}
+
+// Normal de cada face da caixa aponta para fora do centro dado.
+void checkBoxNormalsPointOutward(const TriangleMesh& box, const Vec3& center) {
+    const Vec3 directions[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
+                                {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (const Vec3& direction : directions) {
+        HitRecord hit;
+        CHECK(cast(box, center + direction * 5, -direction, hit));
+        checkVec3Near(hit.normal, direction);
+    }
+}
+
+// Espelho (det < 0): as faces sao reordenadas e a normal continua para fora.
+void mirroredBoxKeepsOutwardNormals() {
+    TriangleMesh box = TriangleMesh::box({1, 1, 1}, {2, 2, 2});
+    checkBoxNormalsPointOutward(box, {1.5, 1.5, 1.5});
+    box.transform(scale(-1, 1, 1));
+    checkBoxNormalsPointOutward(box, {-1.5, 1.5, 1.5});
+    // Espelhar de novo volta ao lugar e a orientacao original.
+    box.transform(scale(-1, 1, 1));
+    checkBoxNormalsPointOutward(box, {1.5, 1.5, 1.5});
+}
+
+// Criterio #9: cilindro com eixo X e atingido pela lateral e pelas tampas
+// com as normais corretas.
+void xAxisCylinderSideAndCaps() {
+    const Cylinder cylinder({0, 0, 0}, {1, 0, 0}, 1, 2);  // de x = 0 ate x = 2
+    HitRecord hit;
+    CHECK(cast(cylinder, {1, 5, 0}, {0, -1, 0}, hit));  // lateral, por cima
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    CHECK(cast(cylinder, {0.5, 0, -5}, {0, 0, 1}, hit));  // lateral, pela frente
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 0, -1});
+
+    CHECK(cast(cylinder, {5, 0.3, 0}, {-1, 0, 0}, hit));  // tampa superior
+    CHECK_NEAR(hit.t, 3.0);
+    checkVec3Near(hit.normal, {1, 0, 0});
+    CHECK(cast(cylinder, {-5, 0.3, 0}, {1, 0, 0}, hit));  // tampa inferior
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, {-1, 0, 0});
+
+    CHECK(!cast(cylinder, {2.5, 5, 0}, {0, -1, 0}, hit));   // alem da tampa
+    CHECK(!cast(cylinder, {5, 1.5, 0}, {-1, 0, 0}, hit));   // fora do raio
+    CHECK(!cast(cylinder, {1, 5, 0}, {1, 0, 0}, hit));      // paralelo, por fora
+
+    checkBox(cylinder.bounds(), {0, -1, -1}, {2, 1, 1});
+}
+
+// O eixo e normalizado e um eixo nulo e rejeitado.
+void axisIsNormalizedAndMustBeNonZero() {
+    const Cylinder cylinder({0, 0, 0}, {3, 0, 0}, 1, 2);
+    checkBox(cylinder.bounds(), {0, -1, -1}, {2, 1, 1});
+    bool threw = false;
+    try {
+        Cone({0, 0, 0}, {0, 0, 0}, 1, 1);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+// Criterio #9: cone com eixo inclinado e atingido pela lateral e pela base.
+void tiltedConeSideAndBase() {
+    const double h = std::sqrt(0.5);
+    const Vec3 axis(h, h, 0);  // 45 graus entre +X e +Y
+    const Vec3 side(0, 0, 1);  // perpendicular ao eixo
+    const Cone cone({0, 0, 0}, {1, 1, 0}, 1, 2);
+    HitRecord hit;
+
+    // Na metade da altura o raio vale 0.5.
+    CHECK(cast(cone, axis * 1 + side * 5, -side, hit));
+    CHECK_NEAR(hit.t, 4.5);
+    checkVec3Near(hit.point, axis * 1 + side * 0.5);
+    // Normal perpendicular a geratriz: (2 * lado + eixo) / sqrt(5).
+    checkVec3Near(hit.normal, (side * 2 + axis) / std::sqrt(5.0));
+
+    CHECK(cast(cone, axis * -5 + side * 0.3, axis, hit));  // base
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, -axis);
+
+    CHECK(!cast(cone, axis * 2.5 + side * 5, -side, hit));  // alem do apice
+    CHECK(!cast(cone, axis * 1 + Vec3(h, -h, 0) * 0.6 + side * 5, -side, hit));  // fora do raio
+
+    // Caixa: disco da base, inclinado, mais o apice em (sqrt 2, sqrt 2, 0).
+    checkBox(cone.bounds(), {-h, -h, -1}, {2 * h, 2 * h, 1});
+}
+
+// Cilindro inclinado: lateral com a normal radial e caixa das duas tampas.
+void tiltedCylinderSideAndBounds() {
+    const double h = std::sqrt(0.5);
+    const Vec3 axis(0, h, h);
+    const Cylinder cylinder({0, 0, 0}, {0, 1, 1}, 1, 2);
+    HitRecord hit;
+    CHECK(cast(cylinder, axis + Vec3(5, 0, 0), {-1, 0, 0}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {1, 0, 0});
+    // Topo em (0, 2h, 2h); cada tampa se estende 1 em x e h em y e z.
+    checkBox(cylinder.bounds(), {-1, -h, -h}, {1, 3 * h, 3 * h});
+}
+
+// Criterio #10: esfera transladada e escalada uniformemente e atingida no lugar
+// e com o raio esperados.
+void sphereTranslatedAndScaled() {
+    Sphere sphere({0, 0, 0}, 1);
+    sphere.transform(translate(3, 2, 1) * scale(2));  // centro (3, 2, 1), raio 2
+    HitRecord hit;
+    CHECK(!cast(sphere, {0, 0, 5}, {0, 0, -1}, hit));  // lugar antigo
+    CHECK(cast(sphere, {3, 2, 10}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 7.0);
+    checkVec3Near(hit.normal, {0, 0, 1});
+    CHECK(cast(sphere, {4.9, 2, 10}, {0, 0, -1}, hit));   // dentro do raio 2
+    CHECK(!cast(sphere, {5.1, 2, 10}, {0, 0, -1}, hit));  // fora do raio 2
+    checkBox(sphere.bounds(), {1, 0, -1}, {5, 4, 3});
+}
+
+// Criterio #10: cilindro rotacionado 90 graus em z passa a ter eixo X e e
+// atingido como tal. rotateZ(90) leva +Y em -X: o topo vai para x = -2.
+void cylinderRotatedAroundZHasXAxis() {
+    Cylinder cylinder({0, 0, 0}, 1, 2);
+    cylinder.transform(rotateZ(90));
+    HitRecord hit;
+    CHECK(cast(cylinder, {-1, 5, 0}, {0, -1, 0}, hit));  // lateral
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    CHECK(cast(cylinder, {-5, 0.3, 0}, {1, 0, 0}, hit));  // tampa superior
+    CHECK_NEAR(hit.t, 3.0);
+    checkVec3Near(hit.normal, {-1, 0, 0});
+    CHECK(cast(cylinder, {5, 0.3, 0}, {-1, 0, 0}, hit));  // tampa inferior
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, {1, 0, 0});
+    CHECK(!cast(cylinder, {-1, 5, 1.5}, {0, -1, 0}, hit));  // fora do raio
+    CHECK(!cast(cylinder, {0.5, 5, 0}, {0, -1, 0}, hit));   // onde ficava o cilindro vertical
+    checkBox(cylinder.bounds(), {-2, -1, -1}, {0, 1, 1});
+}
+
+// Cone transladado, escalado e espelhado: apice para baixo, normais para fora.
+void coneTransformKeepsShape() {
+    Cone cone({0, 0, 0}, 1, 2);
+    cone.transform(translate(5, 5, 5) * scale(1, -1, 1) * scale(0.5));
+    // Base em (5, 5, 5) com raio 0.5; apice em (5, 4, 5).
+    HitRecord hit;
+    CHECK(cast(cone, {5, 10, 5}, {0, -1, 0}, hit));  // base, agora virada para cima
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    CHECK(cast(cone, {10, 4.5, 5}, {-1, 0, 0}, hit));  // lateral na metade: raio 0.25
+    CHECK_NEAR(hit.point.x, 5.25);
+    CHECK(hit.normal.x > 0 && hit.normal.y < 0);
+    CHECK_NEAR(length(hit.normal), 1.0);
+    checkBox(cone.bounds(), {4.5, 4, 4.5}, {5.5, 5, 5.5});
+}
+
+bool rejects(const std::function<void()>& action) {
+    try {
+        action();
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+Mat4 shearXY(double k) {
+    Mat4 m = Mat4::identity();
+    m.m[0][1] = k;  // x' = x + k y
+    return m;
+}
+
+// Criterio #10: escala nao uniforme em esfera e rejeitada; cisalhamento,
+// projecao e matriz singular tambem, nas tres formas, sem alterar a forma.
+void nonShapePreservingTransformsAreRejected() {
+    Sphere sphere({0, 0, 0}, 1);
+    CHECK(rejects([&] { sphere.transform(scale(1, 2, 1)); }));
+    CHECK(rejects([&] { sphere.transform(shearXY(0.5)); }));
+    CHECK(rejects([&] { sphere.transform(scale(0)); }));
+    Mat4 projective = Mat4::identity();
+    projective.m[3][2] = 1;
+    CHECK(rejects([&] { sphere.transform(projective); }));
+    checkBox(sphere.bounds(), {-1, -1, -1}, {1, 1, 1});  // intacta
+
+    Cylinder cylinder({0, 0, 0}, 1, 2);
+    CHECK(rejects([&] { cylinder.transform(scale(2, 1, 2)); }));
+    CHECK(rejects([&] { cylinder.transform(shearXY(0.5)); }));
+    checkBox(cylinder.bounds(), {-1, 0, -1}, {1, 2, 1});
+
+    Cone cone({0, 0, 0}, 1, 2);
+    CHECK(rejects([&] { cone.transform(scale(1, 1, 3)); }));
+    CHECK(rejects([&] { cone.transform(shearXY(-1)); }));
+    checkBox(cone.bounds(), {-1, 0, -1}, {1, 2, 1});
+}
+
+// Translacao, rotacao, espelho e escala uniforme sao aceitos, com o fator certo.
+void similarityScaleAcceptsShapePreservingTransforms() {
+    CHECK_NEAR(similarityScale(Mat4::identity()), 1.0);
+    CHECK_NEAR(similarityScale(translate(1, 2, 3) * rotateX(30) * rotateY(-70)), 1.0);
+    CHECK_NEAR(similarityScale(scale(-1, 1, 1)), 1.0);
+    CHECK_NEAR(similarityScale(rotateZ(15) * scale(2.5)), 2.5);
+    CHECK_NEAR(similarityScale(scale(-3)), 3.0);
+}
 }  // namespace
 
 int main() {
@@ -128,5 +379,18 @@ int main() {
     cylinderBoundsCoversBaseTopAndRadius();
     coneBoundsCoversBaseApexAndRadius();
     meshBoundsIsMinMaxOfVertices();
+    translatedBoxIsHitInNewPlace();
+    rotatedBoxHasExpectedNormal();
+    transformedMeshBoundsFollowVertices();
+    mirroredBoxKeepsOutwardNormals();
+    xAxisCylinderSideAndCaps();
+    axisIsNormalizedAndMustBeNonZero();
+    tiltedConeSideAndBase();
+    tiltedCylinderSideAndBounds();
+    sphereTranslatedAndScaled();
+    cylinderRotatedAroundZHasXAxis();
+    coneTransformKeepsShape();
+    nonShapePreservingTransformsAreRejected();
+    similarityScaleAcceptsShapePreservingTransforms();
     return 0;
 }

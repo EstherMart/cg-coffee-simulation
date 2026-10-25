@@ -2,12 +2,21 @@
 
 #include <cmath>
 
+#include "geometry/Axis.h"
 #include "geometry/Quadratic.h"
+#include "geometry/Similarity.h"
+
+Cone::Cone(const Vec3& baseCenter, const Vec3& axis, double radius, double height)
+    : base_(baseCenter), axis_(unitAxis(axis)), radius_(radius), height_(height) {}
 
 bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const {
-    const double yApex = base_.y + height_;
-    const Vec3 o = ray.origin - base_;
+    // s e a posicao ao longo do eixo: s = dot(p, axis_).
+    const double sBase = dot(base_, axis_);
+    const double sApex = sBase + height_;
     const Vec3& d = ray.direction;
+    const double dA = dot(d, axis_);
+    const Vec3 dPerp = perpendicular(d, axis_);
+    const Vec3 oPerp = perpendicular(ray.origin - base_, axis_);
 
     bool found = false;
     double limit = tMax;
@@ -18,33 +27,44 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
         }
     };
 
-    // Superficie lateral: x^2 + z^2 = k^2 (yApex - y)^2, com k = raio/altura.
+    // Superficie lateral: (distancia ao eixo)^2 = k^2 (sApex - s)^2, com k = raio/altura.
     const double k2 = (radius_ / height_) * (radius_ / height_);
-    const double oy = yApex - ray.origin.y;  // distancia vertical da origem ao apice
+    const double oy = sApex - dot(ray.origin, axis_);  // da origem ao apice, ao longo do eixo
     double roots[2];
-    const int count = solveQuadratic(d.x * d.x + d.z * d.z - k2 * d.y * d.y,
-                                     2 * (o.x * d.x + o.z * d.z + k2 * oy * d.y),
-                                     o.x * o.x + o.z * o.z - k2 * oy * oy, roots);
+    const int count = solveQuadratic(dot(dPerp, dPerp) - k2 * dA * dA,
+                                     2 * (dot(oPerp, dPerp) + k2 * oy * dA),
+                                     dot(oPerp, oPerp) - k2 * oy * oy, roots);
     for (int i = 0; i < count; ++i) {
         const Vec3 p = ray.at(roots[i]);
-        if (p.y >= base_.y && p.y <= yApex) {
+        const double s = dot(p, axis_);
+        if (s >= sBase && s <= sApex) {
             // Gradiente da equacao implicita.
-            offer(roots[i], normalize(Vec3(p.x - base_.x, k2 * (yApex - p.y), p.z - base_.z)));
+            offer(roots[i],
+                  normalize(perpendicular(p - base_, axis_) + axis_ * (k2 * (sApex - s))));
         }
     }
 
-    // Base: disco no plano y = base_.y.
-    if (std::abs(d.y) > 1e-12) {
-        const double t = (base_.y - ray.origin.y) / d.y;
-        const Vec3 p = ray.at(t);
-        const double dx = p.x - base_.x, dz = p.z - base_.z;
-        if (dx * dx + dz * dz <= radius_ * radius_) offer(t, Vec3(0, -1, 0));
+    // Base: disco no plano s = sBase.
+    if (std::abs(dA) > 1e-12) {
+        const double t = (sBase - dot(ray.origin, axis_)) / dA;
+        const Vec3 q = perpendicular(ray.at(t) - base_, axis_);
+        if (dot(q, q) <= radius_ * radius_) offer(t, -axis_);
     }
     return found;
 }
 
+void Cone::transform(const Mat4& m) {
+    const double s = similarityScale(m);
+    base_ = m.applyToPoint(base_);
+    // O eixo e um vetor: so a parte linear. Com espelho ele pode inverter, e a forma acompanha.
+    axis_ = normalize(m.applyToVector(axis_));
+    radius_ *= s;
+    height_ *= s;
+}
+
 AABB Cone::bounds() const {
-    // A base e a parte mais larga; o apice fica dentro dela em x e z.
-    return {{base_.x - radius_, base_.y, base_.z - radius_},
-            {base_.x + radius_, base_.y + height_, base_.z + radius_}};
+    // Caixa da base mais o apice.
+    AABB box = diskBounds(base_, axis_, radius_);
+    box.expand(base_ + axis_ * height_);
+    return box;
 }

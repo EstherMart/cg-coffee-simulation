@@ -2,13 +2,21 @@
 
 #include <cmath>
 
+#include "geometry/Axis.h"
 #include "geometry/Quadratic.h"
+#include "geometry/Similarity.h"
+
+Cylinder::Cylinder(const Vec3& baseCenter, const Vec3& axis, double radius, double height)
+    : base_(baseCenter), axis_(unitAxis(axis)), radius_(radius), height_(height) {}
 
 bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const {
-    const double yBottom = base_.y;
-    const double yTop = base_.y + height_;
-    const Vec3 o = ray.origin - base_;
+    // s e a posicao ao longo do eixo: s = dot(p, axis_).
+    const double sBottom = dot(base_, axis_);
+    const double sTop = sBottom + height_;
     const Vec3& d = ray.direction;
+    const double dA = dot(d, axis_);
+    const Vec3 dPerp = perpendicular(d, axis_);
+    const Vec3 oPerp = perpendicular(ray.origin - base_, axis_);
 
     bool found = false;
     double limit = tMax;
@@ -19,32 +27,47 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
         }
     };
 
-    // Superficie lateral: x^2 + z^2 = r^2, limitada em y.
+    // Superficie lateral: distancia ao eixo igual a r, limitada em s.
     double roots[2];
-    const int count = solveQuadratic(d.x * d.x + d.z * d.z, 2 * (o.x * d.x + o.z * d.z),
-                                     o.x * o.x + o.z * o.z - radius_ * radius_, roots);
+    const int count = solveQuadratic(dot(dPerp, dPerp), 2 * dot(oPerp, dPerp),
+                                     dot(oPerp, oPerp) - radius_ * radius_, roots);
     for (int i = 0; i < count; ++i) {
         const Vec3 p = ray.at(roots[i]);
-        if (p.y >= yBottom && p.y <= yTop) {
-            offer(roots[i], Vec3(p.x - base_.x, 0, p.z - base_.z) / radius_);
+        const double s = dot(p, axis_);
+        if (s >= sBottom && s <= sTop) {
+            offer(roots[i], perpendicular(p - base_, axis_) / radius_);
         }
     }
 
-    // Tampas: discos nos planos y = yBottom e y = yTop.
-    if (std::abs(d.y) > 1e-12) {
-        const double planes[2] = {yBottom, yTop};
-        const Vec3 normals[2] = {Vec3(0, -1, 0), Vec3(0, 1, 0)};
+    // Tampas: discos nos planos s = sBottom e s = sTop.
+    if (std::abs(dA) > 1e-12) {
+        const double planes[2] = {sBottom, sTop};
+        const Vec3 centers[2] = {base_, base_ + axis_ * height_};
+        const Vec3 normals[2] = {-axis_, axis_};
+        const double sOrigin = dot(ray.origin, axis_);
         for (int i = 0; i < 2; ++i) {
-            const double t = (planes[i] - ray.origin.y) / d.y;
-            const Vec3 p = ray.at(t);
-            const double dx = p.x - base_.x, dz = p.z - base_.z;
-            if (dx * dx + dz * dz <= radius_ * radius_) offer(t, normals[i]);
+            const double t = (planes[i] - sOrigin) / dA;
+            const Vec3 q = perpendicular(ray.at(t) - centers[i], axis_);
+            if (dot(q, q) <= radius_ * radius_) offer(t, normals[i]);
         }
     }
     return found;
 }
 
+void Cylinder::transform(const Mat4& m) {
+    const double s = similarityScale(m);
+    base_ = m.applyToPoint(base_);
+    // O eixo e um vetor: so a parte linear. Com espelho ele pode inverter, e a forma acompanha.
+    axis_ = normalize(m.applyToVector(axis_));
+    radius_ *= s;
+    height_ *= s;
+}
+
 AABB Cylinder::bounds() const {
-    return {{base_.x - radius_, base_.y, base_.z - radius_},
-            {base_.x + radius_, base_.y + height_, base_.z + radius_}};
+    // Uniao das caixas das duas tampas.
+    AABB box = diskBounds(base_, axis_, radius_);
+    const AABB top = diskBounds(base_ + axis_ * height_, axis_, radius_);
+    box.expand(top.min);
+    box.expand(top.max);
+    return box;
 }

@@ -1,6 +1,7 @@
 #include "geometry/Sphere.h"
 
 #include "geometry/Quadratic.h"
+#include "geometry/Similarity.h"
 
 bool Sphere::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const {
     const Vec3 oc = ray.origin - center_;
@@ -13,6 +14,12 @@ bool Sphere::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit)
         }
     }
     return false;
+}
+
+void Sphere::transform(const Mat4& m) {
+    const double s = similarityScale(m);
+    center_ = m.applyToPoint(center_);
+    radius_ *= s;
 }
 
 AABB Sphere::bounds() const {
