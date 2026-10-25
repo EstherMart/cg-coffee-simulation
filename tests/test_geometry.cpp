@@ -64,6 +64,28 @@ void closestHitKeepsNearest() {
     // Com tMax abaixo da primeira face, nada deve ser aceito.
     CHECK(!box.intersect({{0.5, 0.5, 5}, {0, 0, -1}}, 1e-4, 3.0, hit));
 }
+
+void hitRecordUvStartsAtZero() {
+    const HitRecord hit;
+    CHECK_NEAR(hit.u, 0.0);
+    CHECK_NEAR(hit.v, 0.0);
+}
+
+void acceptResetsUv() {
+    const Ray ray{{0, 0, 0}, {0, 0, 1}};
+    HitRecord hit;
+    // Simula uma forma anterior que deixou UV preenchido.
+    hit.u = 0.4;
+    hit.v = 0.7;
+    CHECK(hit.accept(ray, 2.0, {0, 0, -1}, 1e-4, kFar));
+    CHECK_NEAR(hit.u, 0.0);
+    CHECK_NEAR(hit.v, 0.0);
+
+    // Ponto rejeitado nao mexe no registro.
+    hit.u = 0.4;
+    CHECK(!hit.accept(ray, 5.0, {0, 0, -1}, 1e-4, 3.0));
+    CHECK_NEAR(hit.u, 0.4);
+}
 }  // namespace
 
 int main() {
@@ -72,5 +94,7 @@ int main() {
     coneSideAndBase();
     boxFaces();
     closestHitKeepsNearest();
+    hitRecordUvStartsAtZero();
+    acceptResetsUv();
     return 0;
 }
