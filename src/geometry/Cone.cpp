@@ -4,6 +4,7 @@
 
 #include "geometry/Axis.h"
 #include "geometry/Quadratic.h"
+#include "geometry/Similarity.h"
 
 Cone::Cone(const Vec3& baseCenter, const Vec3& axis, double radius, double height)
     : base_(baseCenter), axis_(unitAxis(axis)), radius_(radius), height_(height) {}
@@ -50,6 +51,15 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
         if (dot(q, q) <= radius_ * radius_) offer(t, -axis_);
     }
     return found;
+}
+
+void Cone::transform(const Mat4& m) {
+    const double s = similarityScale(m);
+    base_ = m.applyToPoint(base_);
+    // O eixo e um vetor: so a parte linear. Com espelho ele pode inverter, e a forma acompanha.
+    axis_ = normalize(m.applyToVector(axis_));
+    radius_ *= s;
+    height_ *= s;
 }
 
 AABB Cone::bounds() const {

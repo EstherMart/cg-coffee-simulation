@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry/Shape.h"
+#include "math/Mat4.h"
 
 // Cilindro fechado (com tampas), com eixo arbitrario.
 class Cylinder : public Shape {
@@ -13,6 +14,12 @@ public:
 
     bool intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const override;
     AABB bounds() const override;
+
+    // Aplica uma transformacao que preserva a forma (translacao, rotacao,
+    // espelho, escala uniforme): base como ponto, eixo como vetor, raio e
+    // altura multiplicados pela escala.
+    // Lanca std::invalid_argument para qualquer outra; a forma fica intacta.
+    void transform(const Mat4& m);
 
 private:
     Vec3 base_;  // centro da tampa inferior

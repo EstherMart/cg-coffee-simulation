@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry/Shape.h"
+#include "math/Mat4.h"
 
 class Sphere : public Shape {
 public:
@@ -7,6 +8,11 @@ public:
 
     bool intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const override;
     AABB bounds() const override;
+
+    // Aplica uma transformacao que preserva a forma (translacao, rotacao,
+    // espelho, escala uniforme): centro como ponto, raio multiplicado pela escala.
+    // Lanca std::invalid_argument para qualquer outra; a forma fica intacta.
+    void transform(const Mat4& m);
 
 private:
     Vec3 center_;

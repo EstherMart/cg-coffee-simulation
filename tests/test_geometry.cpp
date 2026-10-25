@@ -1,9 +1,11 @@
+#include <functional>
 #include <memory>
 #include <stdexcept>
 
 #include "Check.h"
 #include "geometry/Cone.h"
 #include "geometry/Cylinder.h"
+#include "geometry/Similarity.h"
 #include "geometry/Sphere.h"
 #include "geometry/TriangleMesh.h"
 #include "transform/Transform.h"
@@ -265,6 +267,104 @@ void tiltedCylinderSideAndBounds() {
     // Topo em (0, 2h, 2h); cada tampa se estende 1 em x e h em y e z.
     checkBox(cylinder.bounds(), {-1, -h, -h}, {1, 3 * h, 3 * h});
 }
+
+// Criterio #10: esfera transladada e escalada uniformemente e atingida no lugar
+// e com o raio esperados.
+void sphereTranslatedAndScaled() {
+    Sphere sphere({0, 0, 0}, 1);
+    sphere.transform(translate(3, 2, 1) * scale(2));  // centro (3, 2, 1), raio 2
+    HitRecord hit;
+    CHECK(!cast(sphere, {0, 0, 5}, {0, 0, -1}, hit));  // lugar antigo
+    CHECK(cast(sphere, {3, 2, 10}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 7.0);
+    checkVec3Near(hit.normal, {0, 0, 1});
+    CHECK(cast(sphere, {4.9, 2, 10}, {0, 0, -1}, hit));   // dentro do raio 2
+    CHECK(!cast(sphere, {5.1, 2, 10}, {0, 0, -1}, hit));  // fora do raio 2
+    checkBox(sphere.bounds(), {1, 0, -1}, {5, 4, 3});
+}
+
+// Criterio #10: cilindro rotacionado 90 graus em z passa a ter eixo X e e
+// atingido como tal. rotateZ(90) leva +Y em -X: o topo vai para x = -2.
+void cylinderRotatedAroundZHasXAxis() {
+    Cylinder cylinder({0, 0, 0}, 1, 2);
+    cylinder.transform(rotateZ(90));
+    HitRecord hit;
+    CHECK(cast(cylinder, {-1, 5, 0}, {0, -1, 0}, hit));  // lateral
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    CHECK(cast(cylinder, {-5, 0.3, 0}, {1, 0, 0}, hit));  // tampa superior
+    CHECK_NEAR(hit.t, 3.0);
+    checkVec3Near(hit.normal, {-1, 0, 0});
+    CHECK(cast(cylinder, {5, 0.3, 0}, {-1, 0, 0}, hit));  // tampa inferior
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, {1, 0, 0});
+    CHECK(!cast(cylinder, {-1, 5, 1.5}, {0, -1, 0}, hit));  // fora do raio
+    CHECK(!cast(cylinder, {0.5, 5, 0}, {0, -1, 0}, hit));   // onde ficava o cilindro vertical
+    checkBox(cylinder.bounds(), {-2, -1, -1}, {0, 1, 1});
+}
+
+// Cone transladado, escalado e espelhado: apice para baixo, normais para fora.
+void coneTransformKeepsShape() {
+    Cone cone({0, 0, 0}, 1, 2);
+    cone.transform(translate(5, 5, 5) * scale(1, -1, 1) * scale(0.5));
+    // Base em (5, 5, 5) com raio 0.5; apice em (5, 4, 5).
+    HitRecord hit;
+    CHECK(cast(cone, {5, 10, 5}, {0, -1, 0}, hit));  // base, agora virada para cima
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    CHECK(cast(cone, {10, 4.5, 5}, {-1, 0, 0}, hit));  // lateral na metade: raio 0.25
+    CHECK_NEAR(hit.point.x, 5.25);
+    CHECK(hit.normal.x > 0 && hit.normal.y < 0);
+    CHECK_NEAR(length(hit.normal), 1.0);
+    checkBox(cone.bounds(), {4.5, 4, 4.5}, {5.5, 5, 5.5});
+}
+
+bool rejects(const std::function<void()>& action) {
+    try {
+        action();
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+Mat4 shearXY(double k) {
+    Mat4 m = Mat4::identity();
+    m.m[0][1] = k;  // x' = x + k y
+    return m;
+}
+
+// Criterio #10: escala nao uniforme em esfera e rejeitada; cisalhamento,
+// projecao e matriz singular tambem, nas tres formas, sem alterar a forma.
+void nonShapePreservingTransformsAreRejected() {
+    Sphere sphere({0, 0, 0}, 1);
+    CHECK(rejects([&] { sphere.transform(scale(1, 2, 1)); }));
+    CHECK(rejects([&] { sphere.transform(shearXY(0.5)); }));
+    CHECK(rejects([&] { sphere.transform(scale(0)); }));
+    Mat4 projective = Mat4::identity();
+    projective.m[3][2] = 1;
+    CHECK(rejects([&] { sphere.transform(projective); }));
+    checkBox(sphere.bounds(), {-1, -1, -1}, {1, 1, 1});  // intacta
+
+    Cylinder cylinder({0, 0, 0}, 1, 2);
+    CHECK(rejects([&] { cylinder.transform(scale(2, 1, 2)); }));
+    CHECK(rejects([&] { cylinder.transform(shearXY(0.5)); }));
+    checkBox(cylinder.bounds(), {-1, 0, -1}, {1, 2, 1});
+
+    Cone cone({0, 0, 0}, 1, 2);
+    CHECK(rejects([&] { cone.transform(scale(1, 1, 3)); }));
+    CHECK(rejects([&] { cone.transform(shearXY(-1)); }));
+    checkBox(cone.bounds(), {-1, 0, -1}, {1, 2, 1});
+}
+
+// Translacao, rotacao, espelho e escala uniforme sao aceitos, com o fator certo.
+void similarityScaleAcceptsShapePreservingTransforms() {
+    CHECK_NEAR(similarityScale(Mat4::identity()), 1.0);
+    CHECK_NEAR(similarityScale(translate(1, 2, 3) * rotateX(30) * rotateY(-70)), 1.0);
+    CHECK_NEAR(similarityScale(scale(-1, 1, 1)), 1.0);
+    CHECK_NEAR(similarityScale(rotateZ(15) * scale(2.5)), 2.5);
+    CHECK_NEAR(similarityScale(scale(-3)), 3.0);
+}
 }  // namespace
 
 int main() {
@@ -287,5 +387,10 @@ int main() {
     axisIsNormalizedAndMustBeNonZero();
     tiltedConeSideAndBase();
     tiltedCylinderSideAndBounds();
+    sphereTranslatedAndScaled();
+    cylinderRotatedAroundZHasXAxis();
+    coneTransformKeepsShape();
+    nonShapePreservingTransformsAreRejected();
+    similarityScaleAcceptsShapePreservingTransforms();
     return 0;
 }
