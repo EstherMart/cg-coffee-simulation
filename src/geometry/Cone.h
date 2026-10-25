@@ -8,6 +8,7 @@ public:
         : base_(baseCenter), radius_(radius), height_(height) {}
 
     bool intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const override;
+    AABB bounds() const override;
 
 private:
     Vec3 base_;  // centro da base

@@ -11,6 +11,8 @@ public:
         : vertices_(std::move(vertices)), faces_(std::move(faces)) {}
 
     bool intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const override;
+    // Minimo e maximo dos vertices (caixa vazia em zero se nao houver vertices).
+    AABB bounds() const override;
 
     // Paralelepipedo alinhado aos eixos, de `min` ate `max`.
     static TriangleMesh box(const Vec3& min, const Vec3& max);

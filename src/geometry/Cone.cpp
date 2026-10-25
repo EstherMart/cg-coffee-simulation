@@ -42,3 +42,9 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
     }
     return found;
 }
+
+AABB Cone::bounds() const {
+    // A base e a parte mais larga; o apice fica dentro dela em x e z.
+    return {{base_.x - radius_, base_.y, base_.z - radius_},
+            {base_.x + radius_, base_.y + height_, base_.z + radius_}};
+}

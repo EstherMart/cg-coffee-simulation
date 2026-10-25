@@ -34,6 +34,13 @@ bool TriangleMesh::intersect(const Ray& ray, double tMin, double tMax, HitRecord
     return found;
 }
 
+AABB TriangleMesh::bounds() const {
+    if (vertices_.empty()) return {};
+    AABB box{vertices_[0], vertices_[0]};
+    for (const Vec3& vertex : vertices_) box.expand(vertex);
+    return box;
+}
+
 TriangleMesh TriangleMesh::box(const Vec3& min, const Vec3& max) {
     // Vertice i: bit 0 escolhe x, bit 1 escolhe y, bit 2 escolhe z.
     std::vector<Vec3> vertices;

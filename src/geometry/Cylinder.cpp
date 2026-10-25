@@ -43,3 +43,8 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
     }
     return found;
 }
+
+AABB Cylinder::bounds() const {
+    return {{base_.x - radius_, base_.y, base_.z - radius_},
+            {base_.x + radius_, base_.y + height_, base_.z + radius_}};
+}
