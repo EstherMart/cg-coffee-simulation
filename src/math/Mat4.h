@@ -34,4 +34,11 @@ struct Mat4 {
     // Ponto (w = 1): sofre translacao. Vetor (w = 0): so a parte linear.
     Vec3 applyToPoint(const Vec3& p) const { return (*this * Vec4::point(p)).xyz(); }
     Vec3 applyToVector(const Vec3& v) const { return (*this * Vec4::vector(v)).xyz(); }
+
+    Mat4 transpose() const;
+    double determinant() const;
+    // Lanca std::domain_error se a matriz for singular (|det| < kSingularEpsilon).
+    Mat4 inverse() const;
+
+    static constexpr double kSingularEpsilon = 1e-12;
 };

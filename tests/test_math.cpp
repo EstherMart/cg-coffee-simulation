@@ -1,3 +1,5 @@
+#include <stdexcept>
+
 #include "Check.h"
 #include "math/Mat4.h"
 
@@ -70,6 +72,61 @@ void translationMovesPointNotVector() {
     checkVec3Near(t.applyToPoint({1, 1, 1}), {3, 0, 6});
     checkVec3Near(t.applyToVector({1, 1, 1}), {1, 1, 1});
 }
+
+void checkMat4Near(const Mat4& a, const Mat4& b) {
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) CHECK_NEAR(a.m[i][j], b.m[i][j]);
+    }
+}
+
+Mat4 diagonal(double sx, double sy, double sz) {
+    Mat4 s = Mat4::identity();
+    s.m[0][0] = sx;
+    s.m[1][1] = sy;
+    s.m[2][2] = sz;
+    return s;
+}
+
+// Criterio #3: M * M^-1 == I (e M^-1 * M == I) para matrizes nao singulares.
+void inverseTimesMatrixIsIdentity() {
+    const Mat4 a = sampleA();
+    checkMat4Near(a * a.inverse(), Mat4::identity());
+    checkMat4Near(a.inverse() * a, Mat4::identity());
+    const Mat4 b = sampleB();
+    checkMat4Near(b * b.inverse(), Mat4::identity());
+    const Mat4 s = diagonal(2, -0.5, 4);
+    checkMat4Near(s * s.inverse(), Mat4::identity());
+}
+
+// Criterio #3: det(I) == 1 e det(escala) == sx * sy * sz.
+void determinantOfIdentityAndScale() {
+    CHECK_NEAR(Mat4::identity().determinant(), 1.0);
+    CHECK_NEAR(diagonal(2, 3, 4).determinant(), 24.0);
+    CHECK_NEAR(diagonal(2, -3, 0.5).determinant(), -3.0);  // espelho: det < 0
+    CHECK_NEAR(sampleA().determinant(), 78.0);  // conferido por expansao em cofatores
+    CHECK_NEAR((sampleA() * sampleB()).determinant(),
+               sampleA().determinant() * sampleB().determinant());
+}
+
+// Criterio #3: transposta da transposta e a propria matriz.
+void transposeTwiceIsOriginal() {
+    const Mat4 a = sampleA();
+    checkMat4Near(a.transpose().transpose(), a);
+    CHECK_NEAR(a.transpose().m[0][3], a.m[3][0]);
+    CHECK_NEAR(a.transpose().m[2][1], a.m[1][2]);
+}
+
+// Criterio #3: matriz singular e tratada de forma explicita (excecao).
+void singularInverseThrows() {
+    bool threw = false;
+    try {
+        (void)diagonal(1, 0, 1).inverse();
+    } catch (const std::domain_error&) {
+        threw = true;
+    }
+    CHECK(threw);
+    CHECK_NEAR(Mat4().determinant(), 0.0);
+}
 }  // namespace
 
 int main() {
@@ -77,5 +134,9 @@ int main() {
     identityKeepsPointsAndVectors();
     productIsAssociative();
     translationMovesPointNotVector();
+    inverseTimesMatrixIsIdentity();
+    determinantOfIdentityAndScale();
+    transposeTwiceIsOriginal();
+    singularInverseThrows();
     return 0;
 }
