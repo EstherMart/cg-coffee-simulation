@@ -365,6 +365,52 @@ void similarityScaleAcceptsShapePreservingTransforms() {
     CHECK_NEAR(similarityScale(rotateZ(15) * scale(2.5)), 2.5);
     CHECK_NEAR(similarityScale(scale(-3)), 3.0);
 }
+
+void checkUv(const HitRecord& hit, double u, double v) {
+    CHECK_NEAR(hit.u, u);
+    CHECK_NEAR(hit.v, v);
+}
+
+// Criterio #14: polo de cima v = 1, polo de baixo v = 0, equador v = 0.5;
+// ponto +X do equador tem u = 0.
+void sphereUvAtPolesAndEquator() {
+    const Sphere sphere({0, 0, 0}, 1);
+    HitRecord hit;
+    CHECK(cast(sphere, {0, 5, 0}, {0, -1, 0}, hit));  // polo norte
+    CHECK_NEAR(hit.v, 1.0);
+    CHECK(cast(sphere, {0, -5, 0}, {0, 1, 0}, hit));  // polo sul
+    CHECK_NEAR(hit.v, 0.0);
+    CHECK(cast(sphere, {5, 0, 0}, {-1, 0, 0}, hit));  // equador, lado +X
+    checkUv(hit, 0.0, 0.5);
+}
+
+// u cresce pela regra da mao direita em volta de +Y: +X, -Z, -X, +Z.
+// Latitude de 30 graus da v = 0.5 + (pi / 6) / pi = 2 / 3.
+void sphereUvFollowsLongitudeAndLatitude() {
+    const Sphere sphere({0, 0, 0}, 1);
+    HitRecord hit;
+    CHECK(cast(sphere, {0, 0, -5}, {0, 0, 1}, hit));
+    checkUv(hit, 0.25, 0.5);
+    CHECK(cast(sphere, {-5, 0, 0}, {1, 0, 0}, hit));
+    checkUv(hit, 0.5, 0.5);
+    CHECK(cast(sphere, {0, 0, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.75, 0.5);
+    const double c = std::sqrt(3.0) / 2;
+    CHECK(cast(sphere, Vec3(0, 0.5, -c) * 5, {0, -0.5, c}, hit));
+    checkUv(hit, 0.25, 2.0 / 3.0);
+}
+
+// UV relativo ao centro: esfera fora da origem e transformada mantem o mapa.
+void sphereUvIsRelativeToCenter() {
+    Sphere sphere({0, 0, 0}, 1);
+    sphere.transform(translate(3, 2, 1) * scale(2));
+    HitRecord hit;
+    CHECK(cast(sphere, {3, 10, 1}, {0, -1, 0}, hit));
+    CHECK_NEAR(hit.v, 1.0);
+    CHECK(cast(sphere, {3, 2, -10}, {0, 0, 1}, hit));
+    checkUv(hit, 0.25, 0.5);
+    CHECK(hit.u >= 0 && hit.u < 1 && hit.v >= 0 && hit.v <= 1);
+}
 }  // namespace
 
 int main() {
@@ -392,5 +438,8 @@ int main() {
     coneTransformKeepsShape();
     nonShapePreservingTransformsAreRejected();
     similarityScaleAcceptsShapePreservingTransforms();
+    sphereUvAtPolesAndEquator();
+    sphereUvFollowsLongitudeAndLatitude();
+    sphereUvIsRelativeToCenter();
     return 0;
 }

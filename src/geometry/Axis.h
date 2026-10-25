@@ -24,3 +24,28 @@ inline AABB diskBounds(const Vec3& c, const Vec3& a, double r) {
                  r * std::sqrt(std::fmax(0.0, 1 - a.z * a.z)));
     return {c - e, c + e};
 }
+
+// Referencial em volta do eixo unitario a, usado no UV das formas de revolucao:
+// r marca u = 0 (componente de +X perpendicular ao eixo; +Z se o eixo for quase
+// paralelo a X) e b = cross(a, r) marca u = 0.25. Com eixo Y: r = +X, b = -Z.
+struct AxisFrame {
+    Vec3 r;
+    Vec3 b;
+};
+
+inline AxisFrame axisFrame(const Vec3& a) {
+    Vec3 r = perpendicular(Vec3(1, 0, 0), a);
+    if (dot(r, r) < 1e-6) r = perpendicular(Vec3(0, 0, 1), a);
+    r = normalize(r);
+    return {r, cross(a, r)};
+}
+
+// u em [0, 1) pelo angulo de q (relativo ao eixo) em volta do eixo, pela regra
+// da mao direita: 0 em r, 0.25 em b.
+inline double angleU(const Vec3& q, const AxisFrame& frame) {
+    constexpr double kTwoPi = 6.283185307179586;
+    double u = std::atan2(dot(q, frame.b), dot(q, frame.r)) / kTwoPi;
+    if (u < 0) u += 1;
+    if (u >= 1) u -= 1;  // -0 arredondado
+    return u;
+}

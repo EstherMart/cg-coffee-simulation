@@ -6,7 +6,10 @@ struct HitRecord {
     double t = 0;
     Vec3 point;
     Vec3 normal;  // unitaria, apontando para fora da forma
-    double u = 0;  // coordenadas de textura em [0, 1]; ficam 0 se a forma nao calcula UV
+    // Coordenadas de textura em [0, 1]; ficam 0 se a forma nao calcula UV.
+    // Convencao OpenGL: v = 0 embaixo e v = 1 em cima. Para virar pixel (linha 0
+    // no topo da imagem): coluna u * (largura - 1), linha (1 - v) * (altura - 1).
+    double u = 0;
     double v = 0;
 
     // Guarda a interseção se t estiver em [tMin, tMax). Retorna true se aceitou.
