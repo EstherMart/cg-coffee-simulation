@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "Check.h"
+#include "geometry/Axis.h"
 #include "geometry/Cone.h"
 #include "geometry/Cylinder.h"
 #include "geometry/Similarity.h"
@@ -371,6 +372,316 @@ void similarityScaleAcceptsShapePreservingTransforms() {
     CHECK_NEAR(similarityScale(rotateZ(15) * scale(2.5)), 2.5);
     CHECK_NEAR(similarityScale(scale(-3)), 3.0);
 }
+
+// u e periodico: perto da costura, 0 e 1 - epsilon sao o mesmo ponto.
+void checkUv(const HitRecord& hit, double u, double v) {
+    CHECK(hit.u >= 0 && hit.u < 1);
+    const double du = std::abs(hit.u - u);
+    CHECK(std::fmin(du, 1 - du) < 1e-6);
+    CHECK_NEAR(hit.v, v);
+}
+
+// Criterio #14: polo de cima v = 1, polo de baixo v = 0, equador v = 0.5;
+// ponto +X do equador tem u = 0.
+void sphereUvAtPolesAndEquator() {
+    const Sphere sphere({0, 0, 0}, 1);
+    HitRecord hit;
+    CHECK(cast(sphere, {0, 5, 0}, {0, -1, 0}, hit));  // polo norte
+    CHECK_NEAR(hit.v, 1.0);
+    CHECK(cast(sphere, {0, -5, 0}, {0, 1, 0}, hit));  // polo sul
+    CHECK_NEAR(hit.v, 0.0);
+    CHECK(cast(sphere, {5, 0, 0}, {-1, 0, 0}, hit));  // equador, lado +X
+    checkUv(hit, 0.0, 0.5);
+}
+
+// u cresce pela regra da mao direita em volta de +Y: +X, -Z, -X, +Z.
+// Latitude de 30 graus da v = 0.5 + (pi / 6) / pi = 2 / 3.
+void sphereUvFollowsLongitudeAndLatitude() {
+    const Sphere sphere({0, 0, 0}, 1);
+    HitRecord hit;
+    CHECK(cast(sphere, {0, 0, -5}, {0, 0, 1}, hit));
+    checkUv(hit, 0.25, 0.5);
+    CHECK(cast(sphere, {-5, 0, 0}, {1, 0, 0}, hit));
+    checkUv(hit, 0.5, 0.5);
+    CHECK(cast(sphere, {0, 0, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.75, 0.5);
+    const double c = std::sqrt(3.0) / 2;
+    CHECK(cast(sphere, Vec3(0, 0.5, -c) * 5, {0, -0.5, c}, hit));
+    checkUv(hit, 0.25, 2.0 / 3.0);
+}
+
+// UV relativo ao centro: esfera fora da origem e transformada mantem o mapa.
+void sphereUvIsRelativeToCenter() {
+    Sphere sphere({0, 0, 0}, 1);
+    sphere.transform(translate(3, 2, 1) * scale(2));
+    HitRecord hit;
+    CHECK(cast(sphere, {3, 10, 1}, {0, -1, 0}, hit));
+    CHECK_NEAR(hit.v, 1.0);
+    CHECK(cast(sphere, {3, 2, -10}, {0, 0, 1}, hit));
+    checkUv(hit, 0.25, 0.5);
+    CHECK(hit.u >= 0 && hit.u < 1 && hit.v >= 0 && hit.v <= 1);
+}
+
+// Referencial do UV: com eixo Y, r = +X e b = -Z; eixo (quase) X usa +Z;
+// r e b sempre unitarios e perpendiculares ao eixo e entre si.
+void axisFrameFollowsConvention() {
+    const AxisFrame y = axisFrame({0, 1, 0});
+    checkVec3Near(y.r, {1, 0, 0});
+    checkVec3Near(y.b, {0, 0, -1});
+    const AxisFrame x = axisFrame({1, 0, 0});
+    checkVec3Near(x.r, {0, 0, 1});
+    checkVec3Near(x.b, {0, -1, 0});
+    const Vec3 axes[3] = {normalize(Vec3(1, 1e-5, 0)), normalize(Vec3(0, 1, 1)),
+                          normalize(Vec3(-2, 3, 0.5))};
+    for (const Vec3& a : axes) {
+        const AxisFrame f = axisFrame(a);
+        CHECK_NEAR(length(f.r), 1.0);
+        CHECK_NEAR(length(f.b), 1.0);
+        CHECK_NEAR(dot(f.r, a), 0.0);
+        CHECK_NEAR(dot(f.b, a), 0.0);
+        CHECK_NEAR(dot(f.r, f.b), 0.0);
+    }
+}
+
+// Criterio #15: lateral do cilindro com v = 0 na base, 1 no topo; u = 0 no
+// lado +X, 0.25 em -Z, 0.5 em -X e 0.75 em +Z.
+void cylinderSideUv() {
+    const Cylinder cylinder({0, 0, 0}, 1, 2);
+    HitRecord hit;
+    CHECK(cast(cylinder, {5, 0, 0}, {-1, 0, 0}, hit));  // base da lateral, lado +X
+    checkUv(hit, 0.0, 0.0);
+    CHECK(cast(cylinder, {5, 2, 0}, {-1, 0, 0}, hit));  // topo da lateral
+    checkUv(hit, 0.0, 1.0);
+    CHECK(cast(cylinder, {0, 0.5, -5}, {0, 0, 1}, hit));
+    checkUv(hit, 0.25, 0.25);
+    CHECK(cast(cylinder, {-5, 1, 0}, {1, 0, 0}, hit));
+    checkUv(hit, 0.5, 0.5);
+    CHECK(cast(cylinder, {0, 1.5, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.75, 0.75);
+}
+
+// Tampas: mapeamento planar. Topo visto de cima: u para +X, v para -Z.
+// Tampa inferior vista de baixo: u para +X, v para +Z (sem espelhar).
+void cylinderCapUv() {
+    const Cylinder cylinder({0, 0, 0}, 1, 2);
+    HitRecord hit;
+    CHECK(cast(cylinder, {0, 5, 0}, {0, -1, 0}, hit));
+    checkUv(hit, 0.5, 0.5);
+    CHECK(cast(cylinder, {0.5, 5, 0}, {0, -1, 0}, hit));
+    checkUv(hit, 0.75, 0.5);
+    CHECK(cast(cylinder, {0, 5, -0.5}, {0, -1, 0}, hit));
+    checkUv(hit, 0.5, 0.75);
+    CHECK(!cast(cylinder, {0.8, 5, 0.8}, {0, -1, 0}, hit));  // fora do disco
+    CHECK(cast(cylinder, {0.5, -5, 0}, {0, 1, 0}, hit));
+    checkUv(hit, 0.75, 0.5);
+    CHECK(cast(cylinder, {0, -5, 0.5}, {0, 1, 0}, hit));
+    checkUv(hit, 0.5, 0.75);
+}
+
+// Criterio #15 com eixo inclinado: o mesmo ponto no referencial local
+// (angulo theta e altura h) da u = theta / (2 pi) e v = h / altura, na lateral
+// e nas tampas.
+void tiltedCylinderUvInLocalFrame() {
+    const Vec3 base(1, 2, 3);
+    const Vec3 a = normalize(Vec3(-2, 3, 0.5));
+    const double radius = 0.5, height = 2;
+    const Cylinder cylinder(base, a, radius, height);
+    const AxisFrame f = axisFrame(a);
+    const double kTwoPi = 6.283185307179586;
+    const double fractions[4] = {0.0, 0.25, 0.6, 0.9};
+    for (double fu : fractions) {
+        const double theta = fu * kTwoPi;
+        const Vec3 n = f.r * std::cos(theta) + f.b * std::sin(theta);
+        for (double fv : {0.1, 0.5, 0.9}) {
+            HitRecord hit;
+            const Vec3 p = base + a * (fv * height) + n * radius;
+            CHECK(cast(cylinder, p + n * 5, -n, hit));
+            checkVec3Near(hit.point, p);
+            checkUv(hit, fu, fv);
+        }
+    }
+    HitRecord hit;
+    const Vec3 top = base + a * height;
+    CHECK(cast(cylinder, top + f.r * (0.5 * radius) + a * 5, -a, hit));
+    checkUv(hit, 0.75, 0.5);
+    CHECK(cast(cylinder, top + f.b * (0.5 * radius) + a * 5, -a, hit));
+    checkUv(hit, 0.5, 0.75);
+    CHECK(cast(cylinder, base + f.b * (0.5 * radius) - a * 5, a, hit));
+    checkUv(hit, 0.5, 0.25);
+}
+
+// Criterio #15: cilindro rotacionado por transform() tem o mesmo UV no
+// referencial do proprio eixo. rotateX(45) leva o eixo Y em (0, h, h); o
+// referencial vira r = +X, b = (0, h, -h).
+void rotatedCylinderUvInLocalFrame() {
+    Cylinder cylinder({0, 0, 0}, 1, 2);
+    cylinder.transform(translate(5, 5, 5) * rotateX(45));
+    const double h = std::sqrt(0.5);
+    const Vec3 base(5, 5, 5), a(0, h, h), r(1, 0, 0), b(0, h, -h);
+    HitRecord hit;
+    CHECK(cast(cylinder, base + r * 5, -r, hit));  // base da lateral, lado r
+    checkUv(hit, 0.0, 0.0);
+    CHECK(cast(cylinder, base + a * 2 + r * 5, -r, hit));  // topo da lateral
+    checkUv(hit, 0.0, 1.0);
+    CHECK(cast(cylinder, base + a * 1 + b * 5, -b, hit));
+    checkUv(hit, 0.25, 0.5);
+    CHECK(cast(cylinder, base + a * 0.5 - r * 5, r, hit));
+    checkUv(hit, 0.5, 0.25);
+    CHECK(cast(cylinder, base + a * 7 + b * 0.5, -a, hit));  // tampa superior
+    checkUv(hit, 0.5, 0.75);
+}
+
+// Criterio #15 no cone: lateral com v = 0 na base e 1 no apice, u = 0 no lado
+// +X; base com o mesmo mapeamento planar da tampa inferior do cilindro.
+void coneUv() {
+    const Cone cone({0, 0, 0}, 1, 2);
+    HitRecord hit;
+    CHECK(cast(cone, {5, 0, 0}, {-1, 0, 0}, hit));  // base da lateral, lado +X
+    checkUv(hit, 0.0, 0.0);
+    CHECK(cast(cone, {5, 1, 0}, {-1, 0, 0}, hit));  // metade da altura: raio 0.5
+    CHECK_NEAR(hit.point.x, 0.5);
+    checkUv(hit, 0.0, 0.5);
+    CHECK(cast(cone, {0, 1.5, -5}, {0, 0, 1}, hit));
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(cone, {0, 5, 0}, {0, -1, 0}, hit));  // apice
+    CHECK_NEAR(hit.v, 1.0);
+    CHECK(cast(cone, {0, -5, 0}, {0, 1, 0}, hit));  // centro da base
+    checkUv(hit, 0.5, 0.5);
+    CHECK(cast(cone, {0.5, -5, 0}, {0, 1, 0}, hit));
+    checkUv(hit, 0.75, 0.5);
+    CHECK(cast(cone, {0, -5, 0.5}, {0, 1, 0}, hit));
+    checkUv(hit, 0.5, 0.75);
+}
+
+// Cone inclinado: mesmo UV no referencial local, inclusive na base.
+void tiltedConeUvInLocalFrame() {
+    const Vec3 base(2, 1, 2);
+    const Vec3 a = normalize(Vec3(1, 1, 0));
+    const double radius = 1, height = 2;
+    const Cone cone(base, a, radius, height);
+    const AxisFrame f = axisFrame(a);
+    const double kTwoPi = 6.283185307179586;
+    for (double fu : {0.0, 0.3, 0.5, 0.8}) {
+        const double theta = fu * kTwoPi;
+        const Vec3 n = f.r * std::cos(theta) + f.b * std::sin(theta);
+        for (double fv : {0.05, 0.4, 0.75}) {
+            HitRecord hit;
+            const Vec3 p = base + a * (fv * height) + n * (radius * (1 - fv));
+            CHECK(cast(cone, p + n * 5, -n, hit));
+            checkVec3Near(hit.point, p);
+            checkUv(hit, fu, fv);
+        }
+    }
+    HitRecord hit;
+    CHECK(cast(cone, base + f.b * 0.5 - a * 5, a, hit));
+    checkUv(hit, 0.5, 0.25);
+}
+
+// Cone espelhado por transform(): o eixo passa a ser -Y e o referencial
+// acompanha (r = +X, b = +Z), entao o texto da lateral nao fica espelhado.
+void mirroredConeUvFollowsItsAxis() {
+    Cone cone({0, 0, 0}, 1, 2);
+    cone.transform(translate(5, 5, 5) * scale(1, -1, 1) * scale(0.5));
+    // Base em (5, 5, 5) com raio 0.5; apice em (5, 4, 5).
+    HitRecord hit;
+    CHECK(cast(cone, {5, 4.5, 10}, {0, 0, -1}, hit));  // metade da altura, lado +Z
+    CHECK_NEAR(hit.point.z, 5.25);
+    checkUv(hit, 0.25, 0.5);
+    CHECK(cast(cone, {10, 5 - 1e-3, 5}, {-1, 0, 0}, hit));  // perto da base, lado +X
+    CHECK((hit.u < 1e-6 || hit.u > 1 - 1e-6) && hit.v < 1e-2);
+}
+
+// Criterio #16: centro do quadrilatero tem u = v = 0.5; cantos tem os UV
+// (0,0), (1,0), (1,1), (0,1) de a, b, c, d; dentro, interpolacao baricentrica.
+void quadUvAtCenterCornersAndInside() {
+    const TriangleMesh quad =
+        TriangleMesh::quad({1, 1, 1}, {3, 1, 1}, {3, 2, 1}, {1, 2, 1});
+    HitRecord hit;
+    CHECK(cast(quad, {2, 1.5, 5}, {0, 0, -1}, hit));  // centro
+    checkUv(hit, 0.5, 0.5);
+    const Vec3 corners[4] = {{1, 1, 1}, {3, 1, 1}, {3, 2, 1}, {1, 2, 1}};
+    const double cornerUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (int i = 0; i < 4; ++i) {
+        CHECK(cast(quad, corners[i] + Vec3(0, 0, 5), {0, 0, -1}, hit));
+        CHECK_NEAR(hit.u, cornerUv[i][0]);
+        CHECK_NEAR(hit.v, cornerUv[i][1]);
+    }
+    CHECK(cast(quad, {2.5, 1.25, 5}, {0, 0, -1}, hit));  // triangulo a, b, c
+    checkUv(hit, 0.75, 0.25);
+    CHECK(cast(quad, {1.5, 1.9, -5}, {0, 0, 1}, hit));  // triangulo a, c, d, por tras
+    checkUv(hit, 0.25, 0.9);
+}
+
+// Criterio #16: malha sem UV continua funcionando, com u = v = 0 mesmo se o
+// registro vier preenchido por outra forma; quantidade errada de UV e rejeitada.
+void meshWithoutUvStillWorks() {
+    const TriangleMesh mesh({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, {{0, 1, 2}});
+    HitRecord hit;
+    hit.u = 0.4;
+    hit.v = 0.7;
+    CHECK(cast(mesh, {0.25, 0.25, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 5.0);
+    checkUv(hit, 0.0, 0.0);
+    CHECK(rejects([] {
+        TriangleMesh({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, {{0, 1, 2}},
+                     std::vector<TriangleMesh::FaceUv>(2));
+    }));
+}
+
+// Malha com UV proprio por canto de face.
+void meshInterpolatesGivenFaceUv() {
+    const TriangleMesh mesh({{0, 0, 0}, {2, 0, 0}, {0, 2, 0}}, {{0, 1, 2}},
+                            {{{{0.2, 0.4}, {0.6, 0.4}, {0.2, 0.8}}}});
+    HitRecord hit;
+    CHECK(cast(mesh, {1, 0.5, 5}, {0, 0, -1}, hit));  // b1 = 0.5, b2 = 0.25
+    checkUv(hit, 0.4, 0.5);
+}
+
+// Caixa: cada face recebe o quadrado de UV inteiro, sem espelhar visto de fora.
+// Laterais com v para cima; topo com u para +X e v para -Z; fundo com u para +X
+// e v para +Z.
+void boxFacesHaveFullUvSquare() {
+    const TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    const Vec3 directions[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
+                                {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    HitRecord hit;
+    for (const Vec3& direction : directions) {
+        CHECK(cast(box, Vec3(0.5, 0.5, 0.5) + direction * 5, -direction, hit));
+        checkUv(hit, 0.5, 0.5);
+    }
+    CHECK(cast(box, {0.25, 0.75, 5}, {0, 0, -1}, hit));  // +Z: direita = +X
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(box, {0.25, 0.75, -5}, {0, 0, 1}, hit));  // -Z: direita = -X
+    checkUv(hit, 0.75, 0.75);
+    CHECK(cast(box, {5, 0.75, 0.25}, {-1, 0, 0}, hit));  // +X: direita = -Z
+    checkUv(hit, 0.75, 0.75);
+    CHECK(cast(box, {-5, 0.75, 0.25}, {1, 0, 0}, hit));  // -X: direita = +Z
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(box, {0.25, 5, 0.25}, {0, -1, 0}, hit));  // topo
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(box, {0.25, -5, 0.25}, {0, 1, 0}, hit));  // fundo
+    checkUv(hit, 0.25, 0.25);
+    CHECK(cast(box, {5, 0.0, 1.0}, {-1, 0, 0}, hit));  // canto inferior esquerdo de +X
+    checkUv(hit, 0.0, 0.0);
+}
+
+// Espelho troca a ordem dos cantos de cada face; o UV acompanha o vertice.
+void mirroredMeshKeepsUvOnVertices() {
+    TriangleMesh quad = TriangleMesh::quad({0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0});
+    quad.transform(scale(-1, 1, 1));  // b vai para (-1, 0, 0)
+    HitRecord hit;
+    CHECK(cast(quad, {-0.75, 0.25, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.75, 0.25);
+    CHECK(cast(quad, {-0.25, 0.75, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.25, 0.75);
+
+    TriangleMesh box = TriangleMesh::box({1, 1, 1}, {2, 2, 2});
+    box.transform(translate(5, 0, 0) * scale(-1, 1, 1));  // x vai de 3 a 4
+    // A antiga face +X (x = 2, u cresce para -Z) agora e a face x = 3, olhando -X.
+    CHECK(cast(box, {0, 1.75, 1.25}, {1, 0, 0}, hit));
+    checkVec3Near(hit.normal, {-1, 0, 0});
+    checkUv(hit, 0.75, 0.75);
+}
 }  // namespace
 
 int main() {
@@ -398,5 +709,21 @@ int main() {
     coneTransformKeepsShape();
     nonShapePreservingTransformsAreRejected();
     similarityScaleAcceptsShapePreservingTransforms();
+    sphereUvAtPolesAndEquator();
+    sphereUvFollowsLongitudeAndLatitude();
+    sphereUvIsRelativeToCenter();
+    axisFrameFollowsConvention();
+    cylinderSideUv();
+    cylinderCapUv();
+    tiltedCylinderUvInLocalFrame();
+    rotatedCylinderUvInLocalFrame();
+    coneUv();
+    tiltedConeUvInLocalFrame();
+    mirroredConeUvFollowsItsAxis();
+    quadUvAtCenterCornersAndInside();
+    meshWithoutUvStillWorks();
+    meshInterpolatesGivenFaceUv();
+    boxFacesHaveFullUvSquare();
+    mirroredMeshKeepsUvOnVertices();
     return 0;
 }

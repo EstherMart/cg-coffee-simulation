@@ -20,11 +20,12 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
 
     bool found = false;
     double limit = tMax;
+    // Retorna true se aceitou o ponto; quem chama preenche o UV.
     auto offer = [&](double t, const Vec3& normal) {
-        if (hit.accept(ray, t, normal, tMin, limit)) {
-            limit = t;
-            found = true;
-        }
+        if (!hit.accept(ray, t, normal, tMin, limit)) return false;
+        limit = t;
+        found = true;
+        return true;
     };
 
     // Superficie lateral: distancia ao eixo igual a r, limitada em s.
@@ -34,8 +35,11 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
     for (int i = 0; i < count; ++i) {
         const Vec3 p = ray.at(roots[i]);
         const double s = dot(p, axis_);
-        if (s >= sBottom && s <= sTop) {
-            offer(roots[i], perpendicular(p - base_, axis_) / radius_);
+        const Vec3 q = perpendicular(p - base_, axis_);
+        if (s >= sBottom && s <= sTop && offer(roots[i], q / radius_)) {
+            // UV: u pelo angulo (0 em +X), v pela altura (0 na base).
+            hit.u = angleU(q, axisFrame(axis_));
+            hit.v = (s - sBottom) / height_;
         }
     }
 
@@ -48,7 +52,10 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
         for (int i = 0; i < 2; ++i) {
             const double t = (planes[i] - sOrigin) / dA;
             const Vec3 q = perpendicular(ray.at(t) - centers[i], axis_);
-            if (dot(q, q) <= radius_ * radius_) offer(t, normals[i]);
+            // UV das tampas: planar (ver diskUv).
+            if (dot(q, q) <= radius_ * radius_ && offer(t, normals[i])) {
+                diskUv(q, axisFrame(axis_), radius_, i == 1, hit);
+            }
         }
     }
     return found;

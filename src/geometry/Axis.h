@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "geometry/AABB.h"
+#include "geometry/HitRecord.h"
 
 // Auxiliares das formas com eixo (cilindro e cone).
 
@@ -23,4 +24,34 @@ inline AABB diskBounds(const Vec3& c, const Vec3& a, double r) {
                  r * std::sqrt(std::fmax(0.0, 1 - a.y * a.y)),
                  r * std::sqrt(std::fmax(0.0, 1 - a.z * a.z)));
     return {c - e, c + e};
+}
+
+// Referencial do UV em volta do eixo a: r marca u = 0 (lado +X) e b = cross(a, r).
+struct AxisFrame {
+    Vec3 r;
+    Vec3 b;
+};
+
+inline AxisFrame axisFrame(const Vec3& a) {
+    Vec3 r = perpendicular(Vec3(1, 0, 0), a);
+    if (dot(r, r) < 1e-6) r = perpendicular(Vec3(0, 0, 1), a);
+    r = normalize(r);
+    return {r, cross(a, r)};
+}
+
+// u em [0, 1) pelo angulo de q em volta do eixo (regra da mao direita).
+inline double angleU(const Vec3& q, const AxisFrame& frame) {
+    constexpr double kTwoPi = 6.283185307179586;
+    double u = std::atan2(dot(q, frame.b), dot(q, frame.r)) / kTwoPi;
+    if (u < 0) u += 1;
+    if (u >= 1) u -= 1;  // -0 arredondado
+    return u;
+}
+
+// UV planar de um disco (tampa ou base), sem espelhar visto de fora.
+inline void diskUv(const Vec3& q, const AxisFrame& frame, double radius, bool facesAxis,
+                   HitRecord& hit) {
+    const double side = facesAxis ? 1.0 : -1.0;
+    hit.u = 0.5 + dot(q, frame.r) / (2 * radius);
+    hit.v = 0.5 + side * dot(q, frame.b) / (2 * radius);
 }
