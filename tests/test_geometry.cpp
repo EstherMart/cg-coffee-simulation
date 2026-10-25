@@ -584,6 +584,98 @@ void mirroredConeUvFollowsItsAxis() {
     CHECK(cast(cone, {10, 5 - 1e-3, 5}, {-1, 0, 0}, hit));  // perto da base, lado +X
     CHECK((hit.u < 1e-6 || hit.u > 1 - 1e-6) && hit.v < 1e-2);
 }
+
+// Criterio #16: centro do quadrilatero tem u = v = 0.5; cantos tem os UV
+// (0,0), (1,0), (1,1), (0,1) de a, b, c, d; dentro, interpolacao baricentrica.
+void quadUvAtCenterCornersAndInside() {
+    const TriangleMesh quad =
+        TriangleMesh::quad({1, 1, 1}, {3, 1, 1}, {3, 2, 1}, {1, 2, 1});
+    HitRecord hit;
+    CHECK(cast(quad, {2, 1.5, 5}, {0, 0, -1}, hit));  // centro
+    checkUv(hit, 0.5, 0.5);
+    const Vec3 corners[4] = {{1, 1, 1}, {3, 1, 1}, {3, 2, 1}, {1, 2, 1}};
+    const double cornerUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (int i = 0; i < 4; ++i) {
+        CHECK(cast(quad, corners[i] + Vec3(0, 0, 5), {0, 0, -1}, hit));
+        CHECK_NEAR(hit.u, cornerUv[i][0]);
+        CHECK_NEAR(hit.v, cornerUv[i][1]);
+    }
+    CHECK(cast(quad, {2.5, 1.25, 5}, {0, 0, -1}, hit));  // triangulo a, b, c
+    checkUv(hit, 0.75, 0.25);
+    CHECK(cast(quad, {1.5, 1.9, -5}, {0, 0, 1}, hit));  // triangulo a, c, d, por tras
+    checkUv(hit, 0.25, 0.9);
+}
+
+// Criterio #16: malha sem UV continua funcionando, com u = v = 0 mesmo se o
+// registro vier preenchido por outra forma; quantidade errada de UV e rejeitada.
+void meshWithoutUvStillWorks() {
+    const TriangleMesh mesh({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, {{0, 1, 2}});
+    HitRecord hit;
+    hit.u = 0.4;
+    hit.v = 0.7;
+    CHECK(cast(mesh, {0.25, 0.25, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 5.0);
+    checkUv(hit, 0.0, 0.0);
+    CHECK(rejects([] {
+        TriangleMesh({{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, {{0, 1, 2}},
+                     std::vector<TriangleMesh::FaceUv>(2));
+    }));
+}
+
+// Malha com UV proprio por canto de face.
+void meshInterpolatesGivenFaceUv() {
+    const TriangleMesh mesh({{0, 0, 0}, {2, 0, 0}, {0, 2, 0}}, {{0, 1, 2}},
+                            {{{{0.2, 0.4}, {0.6, 0.4}, {0.2, 0.8}}}});
+    HitRecord hit;
+    CHECK(cast(mesh, {1, 0.5, 5}, {0, 0, -1}, hit));  // b1 = 0.5, b2 = 0.25
+    checkUv(hit, 0.4, 0.5);
+}
+
+// Caixa: cada face recebe o quadrado de UV inteiro, sem espelhar visto de fora.
+// Laterais com v para cima; topo com u para +X e v para -Z; fundo com u para +X
+// e v para +Z.
+void boxFacesHaveFullUvSquare() {
+    const TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    const Vec3 directions[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
+                                {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    HitRecord hit;
+    for (const Vec3& direction : directions) {
+        CHECK(cast(box, Vec3(0.5, 0.5, 0.5) + direction * 5, -direction, hit));
+        checkUv(hit, 0.5, 0.5);
+    }
+    CHECK(cast(box, {0.25, 0.75, 5}, {0, 0, -1}, hit));  // +Z: direita = +X
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(box, {0.25, 0.75, -5}, {0, 0, 1}, hit));  // -Z: direita = -X
+    checkUv(hit, 0.75, 0.75);
+    CHECK(cast(box, {5, 0.75, 0.25}, {-1, 0, 0}, hit));  // +X: direita = -Z
+    checkUv(hit, 0.75, 0.75);
+    CHECK(cast(box, {-5, 0.75, 0.25}, {1, 0, 0}, hit));  // -X: direita = +Z
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(box, {0.25, 5, 0.25}, {0, -1, 0}, hit));  // topo
+    checkUv(hit, 0.25, 0.75);
+    CHECK(cast(box, {0.25, -5, 0.25}, {0, 1, 0}, hit));  // fundo
+    checkUv(hit, 0.25, 0.25);
+    CHECK(cast(box, {5, 0.0, 1.0}, {-1, 0, 0}, hit));  // canto inferior esquerdo de +X
+    checkUv(hit, 0.0, 0.0);
+}
+
+// Espelho troca a ordem dos cantos de cada face; o UV acompanha o vertice.
+void mirroredMeshKeepsUvOnVertices() {
+    TriangleMesh quad = TriangleMesh::quad({0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0});
+    quad.transform(scale(-1, 1, 1));  // b vai para (-1, 0, 0)
+    HitRecord hit;
+    CHECK(cast(quad, {-0.75, 0.25, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.75, 0.25);
+    CHECK(cast(quad, {-0.25, 0.75, 5}, {0, 0, -1}, hit));
+    checkUv(hit, 0.25, 0.75);
+
+    TriangleMesh box = TriangleMesh::box({1, 1, 1}, {2, 2, 2});
+    box.transform(translate(5, 0, 0) * scale(-1, 1, 1));  // x vai de 3 a 4
+    // A antiga face +X (x = 2, u cresce para -Z) agora e a face x = 3, olhando -X.
+    CHECK(cast(box, {0, 1.75, 1.25}, {1, 0, 0}, hit));
+    checkVec3Near(hit.normal, {-1, 0, 0});
+    checkUv(hit, 0.75, 0.75);
+}
 }  // namespace
 
 int main() {
@@ -622,5 +714,10 @@ int main() {
     coneUv();
     tiltedConeUvInLocalFrame();
     mirroredConeUvFollowsItsAxis();
+    quadUvAtCenterCornersAndInside();
+    meshWithoutUvStillWorks();
+    meshInterpolatesGivenFaceUv();
+    boxFacesHaveFullUvSquare();
+    mirroredMeshKeepsUvOnVertices();
     return 0;
 }
