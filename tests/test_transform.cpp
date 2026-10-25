@@ -1,4 +1,5 @@
 #include <initializer_list>
+#include <stdexcept>
 
 #include "Check.h"
 #include "transform/Transform.h"
@@ -72,6 +73,72 @@ void oppositeRotationsCancel() {
         checkMat4Near(rotateY(-angle), rotateY(angle).inverse());
     }
 }
+// Criterio #11: rotacao em torno de (0, 0, 1) da o mesmo que rotateZ; idem x e y,
+// inclusive com o eixo sem normalizar.
+void rotateAroundCoordinateAxesMatchesRotateXYZ() {
+    for (double angle : {0.0, 30.0, 90.0, -137.0, 400.0}) {
+        checkMat4Near(rotateAround({0, 0, 1}, angle), rotateZ(angle));
+        checkMat4Near(rotateAround({1, 0, 0}, angle), rotateX(angle));
+        checkMat4Near(rotateAround({0, 1, 0}, angle), rotateY(angle));
+        checkMat4Near(rotateAround({0, 0, 3}, angle), rotateZ(angle));
+    }
+}
+
+// Criterio #11: 120 graus em torno de (1, 1, 1) leva x em y, y em z e z em x.
+void rotateAroundDiagonalCyclesAxes() {
+    const Mat4 r = rotateAround({1, 1, 1}, 120);
+    checkVec3Near(r.applyToVector({1, 0, 0}), {0, 1, 0});
+    checkVec3Near(r.applyToVector({0, 1, 0}), {0, 0, 1});
+    checkVec3Near(r.applyToVector({0, 0, 1}), {1, 0, 0});
+    checkVec3Near(r.applyToPoint({2, 3, 4}), {4, 2, 3});
+}
+
+// Criterio #11: pontos sobre o eixo nao se movem (eixo pela origem e por um pivo).
+void rotateAroundKeepsPointsOnAxis() {
+    const Vec3 axis(1, 2, -1);
+    const Vec3 pivot(3, 1, 2);
+    for (double angle : {45.0, 180.0, -73.0}) {
+        const Mat4 throughOrigin = rotateAround(axis, angle);
+        const Mat4 throughPivot = rotateAround(axis, angle, pivot);
+        for (double t : {-2.0, 0.0, 0.5, 3.0}) {
+            checkVec3Near(throughOrigin.applyToPoint(axis * t), axis * t);
+            checkVec3Near(throughPivot.applyToPoint(pivot + axis * t), pivot + axis * t);
+        }
+    }
+}
+
+// Eixo por um pivo: gira em torno do pivo (translada, gira, volta), nao da origem.
+void rotateAroundPivotRotatesAroundPivot() {
+    const Mat4 r = rotateAround({0, 0, 1}, 90, {1, 1, 0});
+    checkVec3Near(r.applyToPoint({2, 1, 5}), {1, 2, 5});
+    checkVec3Near(r.applyToVector({1, 0, 0}), {0, 1, 0});  // vetor ignora o pivo
+    checkMat4Near(rotateAround({0, 1, 0}, 35, {4, -2, 7}),
+                  translate(4, -2, 7) * rotateY(35) * translate(-4, 2, -7));
+}
+
+// Rotacao em eixo arbitrario preserva comprimento e se desfaz com o angulo oposto.
+void rotateAroundPreservesLengthAndInverts() {
+    const Vec3 v(1, -2, 3);
+    const Vec3 axis(-0.5, 2, 1.5);
+    const Vec3 pivot(2, 2, 2);
+    for (double angle : {17.0, 120.0, -250.0}) {
+        CHECK_NEAR(length(rotateAround(axis, angle).applyToVector(v)), length(v));
+        CHECK_NEAR(rotateAround(axis, angle).determinant(), 1.0);
+        checkMat4Near(rotateAround(axis, angle, pivot) * rotateAround(axis, -angle, pivot),
+                      Mat4::identity());
+    }
+}
+
+// Eixo nulo e tratado de forma explicita (excecao).
+void rotateAroundZeroAxisThrows() {
+    bool threw = false;
+    try {
+        (void)rotateAround({0, 0, 0}, 30, {1, 1, 1});
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
 }  // namespace
 
 int main() {
@@ -81,5 +148,11 @@ int main() {
     quarterTurnsMapAxes();
     rotationPreservesLength();
     oppositeRotationsCancel();
+    rotateAroundCoordinateAxesMatchesRotateXYZ();
+    rotateAroundDiagonalCyclesAxes();
+    rotateAroundKeepsPointsOnAxis();
+    rotateAroundPivotRotatesAroundPivot();
+    rotateAroundPreservesLengthAndInverts();
+    rotateAroundZeroAxisThrows();
     return 0;
 }

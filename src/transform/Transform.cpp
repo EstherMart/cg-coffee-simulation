@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "math/Quaternion.h"
+
 Mat4 translate(double dx, double dy, double dz) {
     Mat4 t = Mat4::identity();
     t.m[0][3] = dx;
@@ -59,4 +61,9 @@ Mat4 rotateZ(double degrees) {
     r.m[1][0] = s;
     r.m[1][1] = c;
     return r;
+}
+
+Mat4 rotateAround(const Vec3& axis, double degrees, const Vec3& pivot) {
+    const Mat4 r = Quaternion::fromAxisAngle(axis, degrees).toMat4();
+    return translate(pivot) * r * translate(-pivot);
 }

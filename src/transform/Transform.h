@@ -19,3 +19,9 @@ Mat4 scale(double s);  // uniforme
 Mat4 rotateX(double degrees);
 Mat4 rotateY(double degrees);
 Mat4 rotateZ(double degrees);
+
+// Rotacao (1.4.2) de `degrees` em torno de um eixo arbitrario, via quaternio.
+// O eixo tem a direcao `axis` (qualquer comprimento nao nulo) e passa por
+// `pivot`: translada o pivo para a origem, gira e volta. Mesma regra da mao
+// direita de rotateX/Y/Z. Lanca std::invalid_argument se o eixo for nulo.
+Mat4 rotateAround(const Vec3& axis, double degrees, const Vec3& pivot = Vec3());
