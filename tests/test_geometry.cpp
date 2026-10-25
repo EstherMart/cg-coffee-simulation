@@ -86,6 +86,34 @@ void acceptResetsUv() {
     CHECK(!hit.accept(ray, 5.0, {0, 0, -1}, 1e-4, 3.0));
     CHECK_NEAR(hit.u, 0.4);
 }
+
+void checkBox(const AABB& box, const Vec3& min, const Vec3& max) {
+    CHECK_NEAR(box.min.x, min.x);
+    CHECK_NEAR(box.min.y, min.y);
+    CHECK_NEAR(box.min.z, min.z);
+    CHECK_NEAR(box.max.x, max.x);
+    CHECK_NEAR(box.max.y, max.y);
+    CHECK_NEAR(box.max.z, max.z);
+}
+
+void sphereBoundsIsCenterPlusMinusRadius() {
+    checkBox(Sphere({1, 2, 3}, 0.5).bounds(), {0.5, 1.5, 2.5}, {1.5, 2.5, 3.5});
+}
+
+void cylinderBoundsCoversBaseTopAndRadius() {
+    checkBox(Cylinder({1, 2, 3}, 0.5, 4).bounds(), {0.5, 2, 2.5}, {1.5, 6, 3.5});
+}
+
+void coneBoundsCoversBaseApexAndRadius() {
+    checkBox(Cone({1, 2, 3}, 0.5, 4).bounds(), {0.5, 2, 2.5}, {1.5, 6, 3.5});
+}
+
+void meshBoundsIsMinMaxOfVertices() {
+    // Vertices fora de ordem: a caixa nao pode depender do primeiro vertice.
+    const TriangleMesh mesh({{2, -1, 5}, {-3, 4, 0}, {1, 1, 7}}, {{0, 1, 2}});
+    checkBox(mesh.bounds(), {-3, -1, 0}, {2, 4, 7});
+    checkBox(TriangleMesh::box({0.1, 0.2, 0.3}, {1, 2, 3}).bounds(), {0.1, 0.2, 0.3}, {1, 2, 3});
+}
 }  // namespace
 
 int main() {
@@ -96,5 +124,9 @@ int main() {
     closestHitKeepsNearest();
     hitRecordUvStartsAtZero();
     acceptResetsUv();
+    sphereBoundsIsCenterPlusMinusRadius();
+    cylinderBoundsCoversBaseTopAndRadius();
+    coneBoundsCoversBaseApexAndRadius();
+    meshBoundsIsMinMaxOfVertices();
     return 0;
 }

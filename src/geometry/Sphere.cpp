@@ -14,3 +14,8 @@ bool Sphere::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit)
     }
     return false;
 }
+
+AABB Sphere::bounds() const {
+    const Vec3 r(radius_, radius_, radius_);
+    return {center_ - r, center_ + r};
+}
