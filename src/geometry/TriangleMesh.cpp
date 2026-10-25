@@ -1,6 +1,7 @@
 #include "geometry/TriangleMesh.h"
 
 #include <cmath>
+#include <utility>
 
 bool TriangleMesh::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) const {
     constexpr double kEpsilon = 1e-12;
@@ -39,6 +40,14 @@ AABB TriangleMesh::bounds() const {
     AABB box{vertices_[0], vertices_[0]};
     for (const Vec3& vertex : vertices_) box.expand(vertex);
     return box;
+}
+
+void TriangleMesh::transform(const Mat4& m) {
+    for (Vec3& vertex : vertices_) vertex = m.applyToPoint(vertex);
+    // A normal vem de cross(e1, e2): com det < 0 ela inverteria, entao troca a ordem.
+    if (m.determinant() < 0) {
+        for (auto& face : faces_) std::swap(face[1], face[2]);
+    }
 }
 
 TriangleMesh TriangleMesh::box(const Vec3& min, const Vec3& max) {

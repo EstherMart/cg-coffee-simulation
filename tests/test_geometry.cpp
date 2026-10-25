@@ -5,6 +5,7 @@
 #include "geometry/Cylinder.h"
 #include "geometry/Sphere.h"
 #include "geometry/TriangleMesh.h"
+#include "transform/Transform.h"
 
 namespace {
 constexpr double kFar = 1e9;
@@ -114,6 +115,77 @@ void meshBoundsIsMinMaxOfVertices() {
     checkBox(mesh.bounds(), {-3, -1, 0}, {2, 4, 7});
     checkBox(TriangleMesh::box({0.1, 0.2, 0.3}, {1, 2, 3}).bounds(), {0.1, 0.2, 0.3}, {1, 2, 3});
 }
+void checkVec3Near(const Vec3& a, const Vec3& b) {
+    CHECK_NEAR(a.x, b.x);
+    CHECK_NEAR(a.y, b.y);
+    CHECK_NEAR(a.z, b.z);
+}
+
+// Criterio #8: caixa transladada e atingida no novo lugar e nao no antigo.
+void translatedBoxIsHitInNewPlace() {
+    TriangleMesh box = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    box.transform(translate(3, 0, 0));
+    HitRecord hit;
+    CHECK(!cast(box, {0.5, 0.5, 5}, {0, 0, -1}, hit));
+    CHECK(cast(box, {3.5, 0.5, 5}, {0, 0, -1}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 0, 1});
+}
+
+// Criterio #8: caixa rotacionada 45 graus em y e atingida com a normal esperada.
+void rotatedBoxHasExpectedNormal() {
+    TriangleMesh box = TriangleMesh::box({-0.5, -0.5, -0.5}, {0.5, 0.5, 0.5});
+    box.transform(rotateY(45));
+    // A face +X passa a olhar para (cos 45, 0, -sin 45).
+    const double h = std::sqrt(0.5);
+    const Vec3 faceNormal(h, 0, -h);
+    HitRecord hit;
+    CHECK(cast(box, faceNormal * 5, -faceNormal, hit));
+    CHECK_NEAR(hit.t, 4.5);
+    checkVec3Near(hit.normal, faceNormal);
+    // Um raio pelo eixo x, que pegaria a face +X antes de girar, agora bate na quina.
+    CHECK(cast(box, {5, 0, 0}, {-1, 0, 0}, hit));
+    CHECK_NEAR(hit.point.x, h);
+}
+
+// Criterio #8: bounds() reflete a malha transformada.
+void transformedMeshBoundsFollowVertices() {
+    TriangleMesh moved = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    moved.transform(translate(1, 2, 3));
+    checkBox(moved.bounds(), {1, 2, 3}, {2, 3, 4});
+
+    TriangleMesh rotated = TriangleMesh::box({-0.5, -0.5, -0.5}, {0.5, 0.5, 0.5});
+    rotated.transform(rotateY(45));
+    const double h = std::sqrt(0.5);
+    checkBox(rotated.bounds(), {-h, -0.5, -h}, {h, 0.5, h});
+
+    // Escala nao uniforme e permitida em malhas.
+    TriangleMesh stretched = TriangleMesh::box({0, 0, 0}, {1, 1, 1});
+    stretched.transform(scale(2, 1, 0.5));
+    checkBox(stretched.bounds(), {0, 0, 0}, {2, 1, 0.5});
+}
+
+// Normal de cada face da caixa aponta para fora do centro dado.
+void checkBoxNormalsPointOutward(const TriangleMesh& box, const Vec3& center) {
+    const Vec3 directions[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0},
+                                {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (const Vec3& direction : directions) {
+        HitRecord hit;
+        CHECK(cast(box, center + direction * 5, -direction, hit));
+        checkVec3Near(hit.normal, direction);
+    }
+}
+
+// Espelho (det < 0): as faces sao reordenadas e a normal continua para fora.
+void mirroredBoxKeepsOutwardNormals() {
+    TriangleMesh box = TriangleMesh::box({1, 1, 1}, {2, 2, 2});
+    checkBoxNormalsPointOutward(box, {1.5, 1.5, 1.5});
+    box.transform(scale(-1, 1, 1));
+    checkBoxNormalsPointOutward(box, {-1.5, 1.5, 1.5});
+    // Espelhar de novo volta ao lugar e a orientacao original.
+    box.transform(scale(-1, 1, 1));
+    checkBoxNormalsPointOutward(box, {1.5, 1.5, 1.5});
+}
 }  // namespace
 
 int main() {
@@ -128,5 +200,9 @@ int main() {
     cylinderBoundsCoversBaseTopAndRadius();
     coneBoundsCoversBaseApexAndRadius();
     meshBoundsIsMinMaxOfVertices();
+    translatedBoxIsHitInNewPlace();
+    rotatedBoxHasExpectedNormal();
+    transformedMeshBoundsFollowVertices();
+    mirroredBoxKeepsOutwardNormals();
     return 0;
 }
