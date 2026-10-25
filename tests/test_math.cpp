@@ -1,7 +1,9 @@
+#include <initializer_list>
 #include <stdexcept>
 
 #include "Check.h"
 #include "math/Mat4.h"
+#include "math/Quaternion.h"
 
 namespace {
 // Matrizes de exemplo sem estrutura especial (nao singulares).
@@ -127,6 +129,80 @@ void singularInverseThrows() {
     CHECK(threw);
     CHECK_NEAR(Mat4().determinant(), 0.0);
 }
+// Issue #11: quaternio de eixo + angulo e unitario e o padrao e a identidade.
+void quaternionFromAxisAngleIsUnit() {
+    checkVec3Near(Quaternion().rotate({1, -2, 3}), {1, -2, 3});
+    const Quaternion q = Quaternion::fromAxisAngle({0, 0, 5}, 90);  // eixo sem normalizar
+    CHECK_NEAR(q.norm(), 1.0);
+    CHECK_NEAR(q.w, std::cos(Quaternion::kPi / 4));
+    checkVec3Near(q.vec(), {0, 0, std::sin(Quaternion::kPi / 4)});
+}
+
+// Issue #11 (criterios 1 e 2 no nivel do quaternio): 90 graus em z leva x em y;
+// 120 graus em (1, 1, 1) leva x em y, y em z e z em x.
+void quaternionRotatesVectors() {
+    const Quaternion qz = Quaternion::fromAxisAngle({0, 0, 1}, 90);
+    checkVec3Near(qz.rotate({1, 0, 0}), {0, 1, 0});
+    checkVec3Near(qz.rotate({0, 1, 0}), {-1, 0, 0});
+    const Quaternion q = Quaternion::fromAxisAngle({1, 1, 1}, 120);
+    checkVec3Near(q.rotate({1, 0, 0}), {0, 1, 0});
+    checkVec3Near(q.rotate({0, 1, 0}), {0, 0, 1});
+    checkVec3Near(q.rotate({0, 0, 1}), {1, 0, 0});
+}
+
+// Issue #11 (criterio 3 no nivel do quaternio): vetor na direcao do eixo nao muda.
+void quaternionKeepsAxis() {
+    const Vec3 axis(2, -1, 3);
+    for (double angle : {33.0, 90.0, -170.0}) {
+        checkVec3Near(Quaternion::fromAxisAngle(axis, angle).rotate(axis * 0.7), axis * 0.7);
+    }
+}
+
+// Conjugado desfaz a rotacao; q * conj(q) e a identidade.
+void quaternionConjugateUndoesRotation() {
+    const Quaternion q = Quaternion::fromAxisAngle({1, 2, -0.5}, 73);
+    const Vec3 v(0.3, -4, 2);
+    checkVec3Near(q.conjugate().rotate(q.rotate(v)), v);
+    const Quaternion id = q * q.conjugate();
+    CHECK_NEAR(id.w, 1.0);
+    checkVec3Near(id.vec(), {0, 0, 0});
+    // O conjugado gira para o lado oposto: -90 graus em z leva x em -y.
+    checkVec3Near(Quaternion::fromAxisAngle({0, 0, 1}, 90).conjugate().rotate({1, 0, 0}),
+                  {0, -1, 0});
+}
+
+// Produto compoe rotacoes: (p * q) aplica primeiro q e depois p.
+void quaternionProductComposes() {
+    const Quaternion p = Quaternion::fromAxisAngle({0, 1, 0}, 40);
+    const Quaternion q = Quaternion::fromAxisAngle({1, 0, 1}, -65);
+    const Vec3 v(1, 2, 3);
+    checkVec3Near((p * q).rotate(v), p.rotate(q.rotate(v)));
+    const Quaternion half = Quaternion::fromAxisAngle({0, 0, 1}, 45);
+    checkVec3Near((half * half).rotate({1, 0, 0}), {0, 1, 0});
+}
+
+// Rotacao preserva comprimento, e a matriz do quaternio faz o mesmo que rotate().
+void quaternionMatrixMatchesRotate() {
+    const Vec3 v(1, -2, 3);
+    for (double angle : {17.0, 120.0, -250.0}) {
+        const Quaternion q = Quaternion::fromAxisAngle({-1, 4, 2}, angle);
+        CHECK_NEAR(length(q.rotate(v)), length(v));
+        checkVec3Near(q.toMat4().applyToVector(v), q.rotate(v));
+        checkVec3Near(q.toMat4().applyToPoint(v), q.rotate(v));  // sem translacao
+        CHECK_NEAR(q.toMat4().determinant(), 1.0);
+    }
+}
+
+// Eixo nulo e tratado de forma explicita (excecao).
+void quaternionZeroAxisThrows() {
+    bool threw = false;
+    try {
+        (void)Quaternion::fromAxisAngle({0, 0, 0}, 30);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
 }  // namespace
 
 int main() {
@@ -138,5 +214,12 @@ int main() {
     determinantOfIdentityAndScale();
     transposeTwiceIsOriginal();
     singularInverseThrows();
+    quaternionFromAxisAngleIsUnit();
+    quaternionRotatesVectors();
+    quaternionKeepsAxis();
+    quaternionConjugateUndoesRotation();
+    quaternionProductComposes();
+    quaternionMatrixMatchesRotate();
+    quaternionZeroAxisThrows();
     return 0;
 }
