@@ -1,4 +1,5 @@
 #include <memory>
+#include <stdexcept>
 
 #include "Check.h"
 #include "geometry/Cone.h"
@@ -186,6 +187,84 @@ void mirroredBoxKeepsOutwardNormals() {
     box.transform(scale(-1, 1, 1));
     checkBoxNormalsPointOutward(box, {1.5, 1.5, 1.5});
 }
+
+// Criterio #9: cilindro com eixo X e atingido pela lateral e pelas tampas
+// com as normais corretas.
+void xAxisCylinderSideAndCaps() {
+    const Cylinder cylinder({0, 0, 0}, {1, 0, 0}, 1, 2);  // de x = 0 ate x = 2
+    HitRecord hit;
+    CHECK(cast(cylinder, {1, 5, 0}, {0, -1, 0}, hit));  // lateral, por cima
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 1, 0});
+    CHECK(cast(cylinder, {0.5, 0, -5}, {0, 0, 1}, hit));  // lateral, pela frente
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {0, 0, -1});
+
+    CHECK(cast(cylinder, {5, 0.3, 0}, {-1, 0, 0}, hit));  // tampa superior
+    CHECK_NEAR(hit.t, 3.0);
+    checkVec3Near(hit.normal, {1, 0, 0});
+    CHECK(cast(cylinder, {-5, 0.3, 0}, {1, 0, 0}, hit));  // tampa inferior
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, {-1, 0, 0});
+
+    CHECK(!cast(cylinder, {2.5, 5, 0}, {0, -1, 0}, hit));   // alem da tampa
+    CHECK(!cast(cylinder, {5, 1.5, 0}, {-1, 0, 0}, hit));   // fora do raio
+    CHECK(!cast(cylinder, {1, 5, 0}, {1, 0, 0}, hit));      // paralelo, por fora
+
+    checkBox(cylinder.bounds(), {0, -1, -1}, {2, 1, 1});
+}
+
+// O eixo e normalizado e um eixo nulo e rejeitado.
+void axisIsNormalizedAndMustBeNonZero() {
+    const Cylinder cylinder({0, 0, 0}, {3, 0, 0}, 1, 2);
+    checkBox(cylinder.bounds(), {0, -1, -1}, {2, 1, 1});
+    bool threw = false;
+    try {
+        Cone({0, 0, 0}, {0, 0, 0}, 1, 1);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+// Criterio #9: cone com eixo inclinado e atingido pela lateral e pela base.
+void tiltedConeSideAndBase() {
+    const double h = std::sqrt(0.5);
+    const Vec3 axis(h, h, 0);  // 45 graus entre +X e +Y
+    const Vec3 side(0, 0, 1);  // perpendicular ao eixo
+    const Cone cone({0, 0, 0}, {1, 1, 0}, 1, 2);
+    HitRecord hit;
+
+    // Na metade da altura o raio vale 0.5.
+    CHECK(cast(cone, axis * 1 + side * 5, -side, hit));
+    CHECK_NEAR(hit.t, 4.5);
+    checkVec3Near(hit.point, axis * 1 + side * 0.5);
+    // Normal perpendicular a geratriz: (2 * lado + eixo) / sqrt(5).
+    checkVec3Near(hit.normal, (side * 2 + axis) / std::sqrt(5.0));
+
+    CHECK(cast(cone, axis * -5 + side * 0.3, axis, hit));  // base
+    CHECK_NEAR(hit.t, 5.0);
+    checkVec3Near(hit.normal, -axis);
+
+    CHECK(!cast(cone, axis * 2.5 + side * 5, -side, hit));  // alem do apice
+    CHECK(!cast(cone, axis * 1 + Vec3(h, -h, 0) * 0.6 + side * 5, -side, hit));  // fora do raio
+
+    // Caixa: disco da base, inclinado, mais o apice em (sqrt 2, sqrt 2, 0).
+    checkBox(cone.bounds(), {-h, -h, -1}, {2 * h, 2 * h, 1});
+}
+
+// Cilindro inclinado: lateral com a normal radial e caixa das duas tampas.
+void tiltedCylinderSideAndBounds() {
+    const double h = std::sqrt(0.5);
+    const Vec3 axis(0, h, h);
+    const Cylinder cylinder({0, 0, 0}, {0, 1, 1}, 1, 2);
+    HitRecord hit;
+    CHECK(cast(cylinder, axis + Vec3(5, 0, 0), {-1, 0, 0}, hit));
+    CHECK_NEAR(hit.t, 4.0);
+    checkVec3Near(hit.normal, {1, 0, 0});
+    // Topo em (0, 2h, 2h); cada tampa se estende 1 em x e h em y e z.
+    checkBox(cylinder.bounds(), {-1, -h, -h}, {1, 3 * h, 3 * h});
+}
 }  // namespace
 
 int main() {
@@ -204,5 +283,9 @@ int main() {
     rotatedBoxHasExpectedNormal();
     transformedMeshBoundsFollowVertices();
     mirroredBoxKeepsOutwardNormals();
+    xAxisCylinderSideAndCaps();
+    axisIsNormalizedAndMustBeNonZero();
+    tiltedConeSideAndBase();
+    tiltedCylinderSideAndBounds();
     return 0;
 }
