@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -26,6 +27,9 @@ public:
 
     // Verdadeiro se algum objeto bloqueia o raio antes de `maxDistance` (raio de sombra).
     bool isOccluded(const Ray& ray, double tMin, double maxDistance) const;
+
+    // Percorre os objetos na ordem em que foram adicionados, somente leitura.
+    void forEachObject(const std::function<void(const SceneObject&)>& visit) const;
 
 private:
     std::vector<std::unique_ptr<SceneObject>> objects_;

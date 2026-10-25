@@ -36,14 +36,31 @@ void shadowRayIsBlockedByObject() {
     CHECK(!scene.isOccluded({{0, 0, 0}, {1, 0, 0}}, 1e-4, 10.0));
 }
 
-// Requisito 1.2 (parcial): as luzes da cena ficam no primeiro octante.
-// Os vertices dos objetos ainda nao sao expostos pela Scene para verificacao.
+// Requisito 1.2: as luzes da cena ficam no primeiro octante.
 void coffeeShopLightsAreInFirstOctant() {
     const Scene scene = buildCoffeeShop();
     CHECK(!scene.lights.empty());
     for (const PointLight& light : scene.lights) {
         CHECK(light.position.x > 0 && light.position.y > 0 && light.position.z > 0);
     }
+}
+
+// Requisito 1.2: a caixa de cada objeto (logo, todos os seus vertices) fica no
+// primeiro octante. Lista todos os objetos fora antes de falhar.
+void coffeeShopObjectsAreInFirstOctant() {
+    const Scene scene = buildCoffeeShop();
+    int objects = 0;
+    int outside = 0;
+    scene.forEachObject([&](const SceneObject& object) {
+        ++objects;
+        const AABB box = object.shape->bounds();
+        if (box.min.x > 0 && box.min.y > 0 && box.min.z > 0) return;
+        ++outside;
+        std::fprintf(stderr, "fora do primeiro octante: \"%s\" (min = %g, %g, %g)\n",
+                     object.name.c_str(), box.min.x, box.min.y, box.min.z);
+    });
+    CHECK(objects > 0);
+    CHECK(outside == 0);
 }
 }  // namespace
 
@@ -52,5 +69,6 @@ int main() {
     cameraRowZeroIsTop();
     shadowRayIsBlockedByObject();
     coffeeShopLightsAreInFirstOctant();
+    coffeeShopObjectsAreInFirstOctant();
     return 0;
 }

@@ -26,3 +26,7 @@ bool Scene::isOccluded(const Ray& ray, double tMin, double maxDistance) const {
     }
     return false;
 }
+
+void Scene::forEachObject(const std::function<void(const SceneObject&)>& visit) const {
+    for (const auto& object : objects_) visit(*object);
+}
