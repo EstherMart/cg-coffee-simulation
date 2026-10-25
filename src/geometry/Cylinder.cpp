@@ -37,9 +37,7 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
         const double s = dot(p, axis_);
         const Vec3 q = perpendicular(p - base_, axis_);
         if (s >= sBottom && s <= sTop && offer(roots[i], q / radius_)) {
-            // UV lateral (rotulo de lata): u pelo angulo em volta do eixo, 0 no lado +X
-            // e crescendo pela regra da mao direita (ver axisFrame); v pela altura,
-            // 0 na tampa inferior e 1 na superior.
+            // UV: u pelo angulo (0 em +X), v pela altura (0 na base).
             hit.u = angleU(q, axisFrame(axis_));
             hit.v = (s - sBottom) / height_;
         }
@@ -54,7 +52,7 @@ bool Cylinder::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hi
         for (int i = 0; i < 2; ++i) {
             const double t = (planes[i] - sOrigin) / dA;
             const Vec3 q = perpendicular(ray.at(t) - centers[i], axis_);
-            // UV das tampas: planar no disco, sem espelhar visto de fora (ver diskUv).
+            // UV das tampas: planar (ver diskUv).
             if (dot(q, q) <= radius_ * radius_ && offer(t, normals[i])) {
                 diskUv(q, axisFrame(axis_), radius_, i == 1, hit);
             }

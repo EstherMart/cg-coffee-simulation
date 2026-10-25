@@ -26,9 +26,7 @@ inline AABB diskBounds(const Vec3& c, const Vec3& a, double r) {
     return {c - e, c + e};
 }
 
-// Referencial em volta do eixo unitario a, usado no UV das formas de revolucao:
-// r marca u = 0 (componente de +X perpendicular ao eixo; +Z se o eixo for quase
-// paralelo a X) e b = cross(a, r) marca u = 0.25. Com eixo Y: r = +X, b = -Z.
+// Referencial do UV em volta do eixo a: r marca u = 0 (lado +X) e b = cross(a, r).
 struct AxisFrame {
     Vec3 r;
     Vec3 b;
@@ -41,8 +39,7 @@ inline AxisFrame axisFrame(const Vec3& a) {
     return {r, cross(a, r)};
 }
 
-// u em [0, 1) pelo angulo de q (relativo ao eixo) em volta do eixo, pela regra
-// da mao direita: 0 em r, 0.25 em b.
+// u em [0, 1) pelo angulo de q em volta do eixo (regra da mao direita).
 inline double angleU(const Vec3& q, const AxisFrame& frame) {
     constexpr double kTwoPi = 6.283185307179586;
     double u = std::atan2(dot(q, frame.b), dot(q, frame.r)) / kTwoPi;
@@ -51,11 +48,7 @@ inline double angleU(const Vec3& q, const AxisFrame& frame) {
     return u;
 }
 
-// UV planar num disco (tampa ou base) de raio `radius`, com q relativo ao centro:
-// u, v = posicao no disco levada para [0, 1]. Orientado para nao espelhar visto de
-// fora: u cresce para r e v para b no disco voltado para +eixo, e para -b no voltado
-// para -eixo. Com eixo Y: topo visto de cima tem u para +X e v para -Z; base vista
-// de baixo tem u para +X e v para +Z.
+// UV planar de um disco (tampa ou base), sem espelhar visto de fora.
 inline void diskUv(const Vec3& q, const AxisFrame& frame, double radius, bool facesAxis,
                    HitRecord& hit) {
     const double side = facesAxis ? 1.0 : -1.0;

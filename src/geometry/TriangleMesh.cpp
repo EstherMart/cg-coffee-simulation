@@ -89,11 +89,7 @@ TriangleMesh TriangleMesh::box(const Vec3& min, const Vec3& max) {
         {0, 1, 5}, {0, 5, 4},  // y = min
         {2, 6, 7}, {2, 7, 3},  // y = max
     };
-    // UV: cada lado recebe o quadrado inteiro, visto de fora sem espelhar. Cantos de
-    // cada lado (UV (0,0), (1,0), (1,1), (0,1)): nas laterais, v = 0 embaixo e u
-    // cresce para a direita de quem olha de fora; no topo (visto de cima) u vai para
-    // +X e v para -Z; no fundo (visto de baixo) u vai para +X e v para +Z, como nas
-    // tampas do cilindro.
+    // UV: cada face recebe o quadrado inteiro, sem espelhar visto de fora.
     constexpr int kSideCorners[6][4] = {
         {1, 0, 2, 3},  // z = min
         {4, 5, 7, 6},  // z = max

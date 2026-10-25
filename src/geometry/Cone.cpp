@@ -42,8 +42,7 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
         // Normal: gradiente da equacao implicita.
         const Vec3 normal = normalize(q + axis_ * (k2 * (sApex - s)));
         if (s >= sBase && s <= sApex && offer(roots[i], normal)) {
-            // UV lateral: u pelo angulo em volta do eixo, 0 no lado +X e crescendo pela
-            // regra da mao direita (ver axisFrame); v pela altura, 0 na base e 1 no apice.
+            // UV: u pelo angulo (0 em +X), v pela altura (0 na base, 1 no apice).
             hit.u = angleU(q, axisFrame(axis_));
             hit.v = (s - sBase) / height_;
         }
@@ -53,7 +52,7 @@ bool Cone::intersect(const Ray& ray, double tMin, double tMax, HitRecord& hit) c
     if (std::abs(dA) > 1e-12) {
         const double t = (sBase - dot(ray.origin, axis_)) / dA;
         const Vec3 q = perpendicular(ray.at(t) - base_, axis_);
-        // UV da base: planar no disco, sem espelhar visto de fora (ver diskUv).
+        // UV da base: planar (ver diskUv).
         if (dot(q, q) <= radius_ * radius_ && offer(t, -axis_)) {
             diskUv(q, axisFrame(axis_), radius_, false, hit);
         }
