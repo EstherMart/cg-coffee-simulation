@@ -12,6 +12,7 @@ struct SceneObject {
     std::string name;
     std::unique_ptr<Shape> shape;
     Material material;
+    AABB box;  // caixa da forma, calculada em Scene::add (a forma nao muda depois)
 };
 
 class Scene {

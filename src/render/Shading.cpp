@@ -12,7 +12,15 @@ Color shade(const Scene& scene, const Ray& ray, const HitRecord& hit, const Mate
     const Vec3 normal = dot(hit.normal, ray.direction) > 0 ? -hit.normal : hit.normal;
     const Vec3 toViewer = -ray.direction;
 
-    Color color = hadamard(material.ka, scene.ambientLight);
+    // Com textura, a cor do ponto vem dela (kd) e o ambiente a acompanha (ka * textura).
+    Color kd = material.kd;
+    Color ka = material.ka;
+    if (material.texture) {
+        kd = material.texture->sample(hit.u, hit.v);
+        ka = hadamard(material.ka, kd);
+    }
+
+    Color color = hadamard(ka, scene.ambientLight);
 
     for (const PointLight& light : scene.lights) {
         const Vec3 toLight = light.position - hit.point;
@@ -27,7 +35,7 @@ Color shade(const Scene& scene, const Ray& ray, const HitRecord& hit, const Mate
             std::pow(std::max(0.0, dot(reflect(-lightDir, normal), toViewer)), material.shininess);
 
         color += hadamard(light.intensity,
-                          material.kd * diffuse + material.ks * specular);
+                          kd * diffuse + material.ks * specular);
     }
     return color;
 }

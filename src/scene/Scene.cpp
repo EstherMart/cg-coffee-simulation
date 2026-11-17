@@ -3,7 +3,8 @@
 const SceneObject* Scene::add(std::string name, std::unique_ptr<Shape> shape,
                               const Material& material) {
     objects_.push_back(
-        std::make_unique<SceneObject>(SceneObject{std::move(name), std::move(shape), material}));
+        std::make_unique<SceneObject>(SceneObject{std::move(name), std::move(shape), material, {}}));
+    objects_.back()->box = objects_.back()->shape->bounds();
     return objects_.back().get();
 }
 
@@ -11,6 +12,8 @@ const SceneObject* Scene::closestHit(const Ray& ray, double tMin, double tMax,
                                      HitRecord& hit) const {
     const SceneObject* closest = nullptr;
     for (const auto& object : objects_) {
+        // Caixa envolvente: descarta de graca o objeto que o raio nem chega perto.
+        if (!object->box.intersects(ray, tMin, tMax)) continue;
         if (object->shape->intersect(ray, tMin, tMax, hit)) {
             closest = object.get();
             tMax = hit.t;
@@ -22,6 +25,7 @@ const SceneObject* Scene::closestHit(const Ray& ray, double tMin, double tMax,
 bool Scene::isOccluded(const Ray& ray, double tMin, double maxDistance) const {
     HitRecord unused;
     for (const auto& object : objects_) {
+        if (!object->box.intersects(ray, tMin, maxDistance)) continue;
         if (object->shape->intersect(ray, tMin, maxDistance, unused)) return true;
     }
     return false;

@@ -7,3 +7,4 @@ cmake-build-*/
 # imagens geradas (mantenha apenas output/.gitkeep)
 output/*
 !output/.gitkeep
+*.exe
