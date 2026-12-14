@@ -7,6 +7,7 @@
 namespace {
 constexpr int kImageSize = 500;
 const char* const kOutputPath = "output/coffee.ppm";
+const char* const kOutputPngPath = "output/coffee.png";
 }  // namespace
 
 int main() {
@@ -27,6 +28,11 @@ int main() {
         std::cerr << "Erro: nao foi possivel gravar " << kOutputPath << "\n";
         return 1;
     }
-    std::cout << "Imagem gravada em " << kOutputPath << "\n";
+    // O PNG abre em qualquer visualizador (alguns leem PPM com as cores trocadas).
+    if (!image.writePng(kOutputPngPath)) {
+        std::cerr << "Erro: nao foi possivel gravar " << kOutputPngPath << "\n";
+        return 1;
+    }
+    std::cout << "Imagem gravada em " << kOutputPath << " e " << kOutputPngPath << "\n";
     return 0;
 }
