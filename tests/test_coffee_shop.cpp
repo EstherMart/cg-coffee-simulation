@@ -24,7 +24,8 @@ double centerZ(const AABB& b) { return (b.min.z + b.max.z) / 2; }
 
 // Xicara = pires + corpo (dois cilindros), de pe sobre a segunda mesa.
 void cupSitsOnItsSaucerOnTheTable() {
-    const auto objects = index(buildCoffeeShop());
+    const Scene scene = buildCoffeeShop();  // mantem a cena viva: index() guarda ponteiros nela
+    const auto objects = index(scene);
     for (const char* name : {"table2_top", "table2_leg", "table2_base", "table2_cup", "table2_cup_saucer"}) {
         CHECK(objects.count(name) == 1);
     }
@@ -54,7 +55,8 @@ void chairsStandOnTheFloorFacingTheTable() {
         std::fprintf(stderr, "  (cadeiras puladas: rode da raiz do repositorio)\n");
         return;
     }
-    const auto objects = index(buildCoffeeShop());
+    const Scene scene = buildCoffeeShop();  // mantem a cena viva: index() guarda ponteiros nela
+    const auto objects = index(scene);
     CHECK(objects.count("chair_1") == 1 && objects.count("chair_2") == 1);
     const AABB top = objects.at("table2_top").box;
     const double tableX = centerX(top), tableZ = centerZ(top);
@@ -74,7 +76,8 @@ void chairsStandOnTheFloorFacingTheTable() {
 
 void floorUsesThePngTexture() {
     if (!std::filesystem::exists("assets/textures/piso_madeira.png")) return;
-    const auto objects = index(buildCoffeeShop());
+    const Scene scene = buildCoffeeShop();  // mantem a cena viva: index() guarda ponteiros nela
+    const auto objects = index(scene);
     CHECK(objects.at("floor").object->material.texture != nullptr);
 }
 }  // namespace
