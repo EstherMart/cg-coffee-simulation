@@ -80,11 +80,23 @@ void floorUsesThePngTexture() {
     const auto objects = index(scene);
     CHECK(objects.at("floor").object->material.texture != nullptr);
 }
+// Requisito 1.5: a cafeteria usa os quatro tipos de luz, todas no primeiro octante.
+void coffeeShopUsesEveryLightType() {
+    const Scene scene = buildCoffeeShop();
+    CHECK(scene.ambientLight.x > 0);
+    CHECK(!scene.lights.empty());
+    CHECK(!scene.directionalLights.empty());
+    CHECK(!scene.spotLights.empty());
+    for (const SpotLight& spot : scene.spotLights) {
+        CHECK(spot.position.x > 0 && spot.position.y > 0 && spot.position.z > 0);
+    }
+}
 }  // namespace
 
 int main() {
     cupSitsOnItsSaucerOnTheTable();
     chairsStandOnTheFloorFacingTheTable();
     floorUsesThePngTexture();
+    coffeeShopUsesEveryLightType();
     return 0;
 }
