@@ -11,8 +11,7 @@
 
 namespace {
 
-// Materiais da cena: {ka, kd, ks, brilho}. Paleta clara inspirada na referencia
-// (madeira clara, bancada branca, paredes off-white) com detalhes escuros e coloridos.
+// Materiais da cena: {ka, kd, ks, brilho}.
 const Material kFloorWood{{0.20, 0.12, 0.06}, {0.55, 0.35, 0.18}, {0.10, 0.10, 0.10}, 10};
 const Material kWall{{0.30, 0.28, 0.25}, {0.82, 0.78, 0.72}, {0.02, 0.02, 0.02}, 5};
 const Material kCeiling{{1.00, 0.98, 0.95}, {0.80, 0.78, 0.75}, {0.00, 0.00, 0.00}, 1};
@@ -83,7 +82,7 @@ void addLeftWallWithWindow(Scene& scene) {
     patch("left_wall_below", kWindowZMin, kWindowZMax, kFloorY, kWindowYMin);
     patch("left_wall_above", kWindowZMin, kWindowZMax, kWindowYMax, kCeilingY);
 
-    // Moldura de madeira clara (como na referencia) e travessa horizontal.
+    // Moldura de madeira e travessa horizontal.
     constexpr double kFrame = 0.06, kDepth = 0.12;
     const double zMid = (kWindowZMin + kWindowZMax) / 2;
     scene.add("window_sill", boxMesh({x, kWindowYMin - kFrame, kWindowZMin - kFrame},
@@ -128,7 +127,7 @@ void addRoom(Scene& scene) {
     addLeftWallWithWindow(scene);
 }
 
-// Moedor de cafe (referencia): corpo preto, gargalo e funil conico de vidro fumê
+// Moedor de cafe: corpo preto, gargalo e funil conico de vidro fumê
 // com o apice para baixo. `transform` posiciona a copia (ex.: espelho).
 void addGrinder(Scene& scene, const std::string& name, const Vec3& base, const Mat4& transform) {
     auto body = std::make_unique<Cylinder>(base, 0.09, 0.28);
@@ -168,20 +167,18 @@ void addCounter(Scene& scene) {
               kCeramic);
     scene.add("sugar_bowl", std::make_unique<Sphere>(Vec3(4.1, 1.27, 1.0), 0.12), kCeramic);
 
-    // Dois moedores: o segundo e o espelho do primeiro no plano x = 4.1 (1.4.5).
+    // Dois moedores: o segundo e o espelho do primeiro no plano x = 4.1.
     const Vec3 grinderBase(3.75, kCounterTopY, 0.72);
     addGrinder(scene, "grinder_1", grinderBase, Mat4::identity());
     addGrinder(scene, "grinder_2", grinderBase, mirror(Vec3(4.1, 0, 0), Vec3(1, 0, 0)));
 
-    // Quadros de menu (referencia). O primeiro e inclinado para tras por cisalhamento
-    // (1.4.4); o segundo gira 20 graus em torno de um eixo inclinado (1.4.2, quaternio).
-    const Vec3 board1(2.2, kCounterTopY, 1.32);
-    addMenuBoard(scene, "menu_board_1", board1,
-                 translate(board1) * shearZY(-0.18) * translate(-board1));
-    const Vec3 board2(2.75, kCounterTopY, 1.30);
-    addMenuBoard(scene, "menu_board_2", board2, rotateAround(Vec3(0, 1, 0.3), -20, board2));
+    // Quadro de menu: inclina para tras por cisalhamento em torno da base e depois
+    // gira -20 graus em torno de um eixo inclinado (quaternio).
+    const Vec3 board(2.2, kCounterTopY, 1.32);
+    const Mat4 lean = translate(board) * shearZY(-0.18) * translate(-board);
+    addMenuBoard(scene, "menu_board_1", board, rotateAround(Vec3(0, 1, 0.3), -20, board) * lean);
 
-    // Prato com doces (esferas) ao lado dos quadros.
+    // Prato com doces (esferas) ao lado do quadro.
     const Vec3 plate(2.98, kCounterTopY, 1.22);
     scene.add("pastry_plate", std::make_unique<Cylinder>(plate, 0.13, 0.015), kCeramic);
     const double top = kCounterTopY + 0.015 + 0.035;
@@ -189,14 +186,14 @@ void addCounter(Scene& scene) {
     scene.add("macaron_2", std::make_unique<Sphere>(Vec3(3.02, top, 1.18), 0.035), kPastryRed);
     scene.add("macaron_3", std::make_unique<Sphere>(Vec3(2.98, top, 1.28), 0.035), kPastryPink);
 
-    // Bandeja redonda encostada no fundo do balcao: disco girado em torno de x (1.4.2).
+    // Bandeja redonda encostada no fundo do balcao: disco girado em torno de x.
     auto tray = std::make_unique<Cylinder>(Vec3(2.45, 1.32, 0.62), 0.17, 0.015);
     const Vec3 trayCenter(2.45, 1.33, 0.62);
     tray->transform(translate(trayCenter) * rotateX(80) * translate(-trayCenter));
     scene.add("tray", std::move(tray), kOak);
 }
 
-// Pacote de cafe: cubo unitario escalado (1.4.3), girado e transladado (1.4.1),
+// Pacote de cafe: cubo unitario escalado, girado e transladado,
 // na ordem T * R * S. `lying` deita o pacote de lado com uma rotacao em z.
 void addCoffeeBag(Scene& scene, const std::string& name, const Vec3& base, double yawDegrees,
                   bool lying) {
@@ -207,7 +204,7 @@ void addCoffeeBag(Scene& scene, const std::string& name, const Vec3& base, doubl
     scene.add(name, std::make_unique<TriangleMesh>(std::move(bag)), kKraft);
 }
 
-// Bule moka (referencia): base cilindrica vermelha e tampa conica.
+// Bule moka: base cilindrica vermelha e tampa conica.
 void addMokaPot(Scene& scene, const std::string& name, const Vec3& base) {
     scene.add(name, std::make_unique<Cylinder>(base, 0.05, 0.12), kMokaRed);
     scene.add(name + "_lid", std::make_unique<Cone>(base + Vec3(0, 0.12, 0), 0.05, 0.05), kSteel);
@@ -241,7 +238,7 @@ void addShelves(Scene& scene) {
     addMokaPot(scene, "moka_3", {4.3, high, 0.26});
 }
 
-// Luminaria pendente branca (referencia) com luz spot apontada para baixo (1.5.2).
+// Luminaria pendente com luz spot apontada para baixo.
 // A luz fica logo abaixo da lampada para o raio de sombra nao bater nela.
 void addPendantLamp(Scene& scene, const std::string& name, double x, double z) {
     constexpr double kShadeY = 2.25;
@@ -254,7 +251,7 @@ void addPendantLamp(Scene& scene, const std::string& name, double x, double z) {
         {{x, kShadeY - 0.11, z}, {0, -1, 0}, 40.0, 6.0, {0.40, 0.36, 0.28}});
 }
 
-// Xicara simples, como as da referencia: pires (cilindro largo e baixo) e corpo
+// Xicara simples: pires (cilindro largo e baixo) e corpo
 // (cilindro mais estreito) de pe sobre ele. `top` e a altura da superficie da mesa.
 void addCupWithSaucer(Scene& scene, const std::string& name, double x, double top, double z) {
     constexpr double kSaucerHeight = 0.012;
@@ -275,7 +272,7 @@ void addChair(Scene& scene, const std::string& name, const TriangleMesh& model, 
     scene.add(name, std::make_unique<TriangleMesh>(std::move(chair)), kChairWood);
 }
 
-// Mesa redonda de pedestal (como na referencia), com xicara e duas cadeiras frente a frente.
+// Mesa redonda de pedestal, com xicara e duas cadeiras frente a frente.
 void addSecondTable(Scene& scene, double x, double z) {
     scene.add("table2_base", std::make_unique<Cylinder>(Vec3(x, kFloorY, z), 0.25, 0.03), kOak);
     scene.add("table2_leg", std::make_unique<Cylinder>(Vec3(x, kFloorY, z), 0.09, 0.70), kOak);
@@ -313,7 +310,7 @@ void addTableWithLamp(Scene& scene, double x, double z) {
 
 Scene buildCoffeeShop() {
     Scene scene;
-    scene.ambientLight = {0.36, 0.35, 0.34};  // ambiente (1.5.4)
+    scene.ambientLight = {0.36, 0.35, 0.34};
 
     addRoom(scene);
     addCounter(scene);
@@ -323,17 +320,17 @@ Scene buildCoffeeShop() {
     addTableWithLamp(scene, 4.2, 3.8);
     addSecondTable(scene, kSecondTableX, kSecondTableZ);
 
-    // Tres pendentes sobre o balcao, cada um com uma spot (1.5.2).
+    // Tres pendentes sobre o balcao, cada um com uma spot.
     addPendantLamp(scene, "pendant_1", 1.5, 1.0);
     addPendantLamp(scene, "pendant_2", 2.8, 1.0);
     addPendantLamp(scene, "pendant_3", 4.1, 1.0);
 
-    // Pontuais (1.5.1): luz geral no teto e a da luminaria da mesa, logo abaixo da
+    // Pontuais: luz geral no teto e a da luminaria da mesa, logo abaixo da
     // lampada (dentro dela o raio de sombra bateria na propria esfera).
     scene.lights.push_back({{3.0, 2.9, 3.0}, {0.40, 0.40, 0.40}});
     scene.lights.push_back({{4.2, 2.08, 3.8}, {0.40, 0.36, 0.24}});
 
-    // Direcional (1.5.3): sol entrando pela janela da esquerda.
+    // Direcional: sol entrando pela janela da esquerda.
     scene.directionalLights.push_back({{1.0, -0.55, -0.15}, {0.55, 0.50, 0.40}});
     return scene;
 }

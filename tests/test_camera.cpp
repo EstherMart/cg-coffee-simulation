@@ -1,4 +1,4 @@
-// Testes das projecoes (3.1, 3.2, 3.3) e do zoom (3.1.1).
+// Testes das projecoes e do zoom.
 #include <cmath>
 
 #include "Check.h"

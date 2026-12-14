@@ -80,7 +80,7 @@ void floorUsesThePngTexture() {
     const auto objects = index(scene);
     CHECK(objects.at("floor").object->material.texture != nullptr);
 }
-// Requisito 1.5: a cafeteria usa os quatro tipos de luz, todas no primeiro octante.
+// A cafeteria usa os quatro tipos de luz, todas no primeiro octante.
 void coffeeShopUsesEveryLightType() {
     const Scene scene = buildCoffeeShop();
     CHECK(scene.ambientLight.x > 0);

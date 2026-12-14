@@ -5,7 +5,7 @@
 #include "math/Mat4.h"
 #include "math/Vec3.h"
 
-// Quaternio q = w + x i + y j + z k, usado para rotacao em eixo arbitrario (1.4.2).
+// Quaternio q = w + x i + y j + z k, usado para rotacao em eixo arbitrario.
 // Rotacao de theta em torno do eixo unitario u: q = (cos(theta/2), sin(theta/2) u).
 // Regra da mao direita, como em rotateX/Y/Z: angulo positivo gira no sentido
 // anti-horario visto do lado positivo do eixo.

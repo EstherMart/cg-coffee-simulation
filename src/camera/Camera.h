@@ -1,14 +1,14 @@
 #pragma once
 #include "geometry/Ray.h"
 
-// Tipo de projecao (requisito 3).
+// Tipo de projecao.
 enum class Projection {
-    Perspective,   // 3.1: todos os raios saem do olho (Eye)
-    Orthographic,  // 3.2: raios paralelos, perpendiculares a janela
-    Oblique,       // 3.3: raios paralelos, inclinados em relacao a janela
+    Perspective,   // todos os raios saem do olho (Eye)
+    Orthographic,  // raios paralelos, perpendiculares a janela
+    Oblique,       // raios paralelos, inclinados em relacao a janela
 };
 
-// Camera definida por Eye/At/Up (2.1), distancia focal e janela (2.2).
+// Camera definida por Eye/At/Up, distancia focal e janela.
 struct Camera {
     Vec3 eye{0, 0, 0};
     Vec3 at{0, 0, -1};
@@ -27,7 +27,7 @@ struct Camera {
     // Raio que passa pelo centro do pixel (column, row); row 0 e o topo da imagem.
     Ray rayThrough(int column, int row, int width, int height) const;
 
-    // Zoom pela janela (3.1.1): factor < 1 diminui o campo de visao (zoom in),
+    // Zoom pela janela: factor < 1 diminui o campo de visao (zoom in),
     // factor > 1 aumenta (zoom out). Mantem o centro da janela.
     void zoom(double factor);
 };

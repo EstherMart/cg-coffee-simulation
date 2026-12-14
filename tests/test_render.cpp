@@ -58,7 +58,7 @@ double frontColor(const Scene& scene) {
     return shade(scene, ray, hit, object->material).x;
 }
 
-// 1.5.2: dentro do cone, (cos theta)^exponent; fora do cone, so ambiente.
+// dentro do cone, (cos theta)^exponent; fora do cone, so ambiente.
 void spotLightIlluminatesOnlyInsideItsCone() {
     Scene scene = lightTestScene();
     scene.spotLights.push_back({{0, 0, 5}, {0, 0, -1}, 30, 2, {1, 1, 1}});
@@ -72,7 +72,7 @@ void spotLightIlluminatesOnlyInsideItsCone() {
     CHECK_NEAR(frontColor(scene), 0.1);
 }
 
-// 1.5.3: so a direcao importa; ilumina o lado virado para a luz.
+// so a direcao importa; ilumina o lado virado para a luz.
 void directionalLightDependsOnlyOnDirection() {
     Scene scene = lightTestScene();
     scene.directionalLights.push_back({{0, 0, -1}, {1, 1, 1}});  // viaja para -z
@@ -90,7 +90,7 @@ void directionalLightCastsShadowFromFarAway() {
     CHECK_NEAR(frontColor(scene), 0.1);
 }
 
-// Requisito 1.2: as luzes da cena ficam no primeiro octante.
+// As luzes da cena ficam no primeiro octante.
 void coffeeShopLightsAreInFirstOctant() {
     const Scene scene = buildCoffeeShop();
     CHECK(!scene.lights.empty());
@@ -99,7 +99,7 @@ void coffeeShopLightsAreInFirstOctant() {
     }
 }
 
-// Requisito 1.2: a caixa de cada objeto (logo, todos os seus vertices) fica no
+// A caixa de cada objeto (logo, todos os seus vertices) fica no
 // primeiro octante. Lista todos os objetos fora antes de falhar.
 void coffeeShopObjectsAreInFirstOctant() {
     const Scene scene = buildCoffeeShop();

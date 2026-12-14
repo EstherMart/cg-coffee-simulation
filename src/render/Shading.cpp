@@ -59,23 +59,22 @@ Color shade(const Scene& scene, const Ray& ray, const HitRecord& hit, const Mate
     const SurfacePoint surface{hit.point, normal, -ray.direction, kd, material.ks,
                                material.shininess};
 
-    // Ambiente (1.5.4).
     Color color = hadamard(ka, scene.ambientLight);
 
-    // Pontual (1.5.1): direcao e distancia ate a posicao da luz.
+    // Pontual: direcao e distancia ate a posicao da luz.
     for (const PointLight& light : scene.lights) {
         const Vec3 toLight = light.position - hit.point;
         const double distance = length(toLight);
         color += lightContribution(scene, surface, toLight / distance, distance, light.intensity);
     }
 
-    // Direcional (1.5.3): mesma direcao para todo ponto, luz no infinito.
+    // Direcional: mesma direcao para todo ponto, luz no infinito.
     for (const DirectionalLight& light : scene.directionalLights) {
         color += lightContribution(scene, surface, -normalize(light.direction), kInfinity,
                                    light.intensity);
     }
 
-    // Spot (1.5.2): pontual atenuada pelo angulo ao eixo do cone.
+    // Spot: pontual atenuada pelo angulo ao eixo do cone.
     for (const SpotLight& light : scene.spotLights) {
         const Vec3 toLight = light.position - hit.point;
         const double distance = length(toLight);
