@@ -7,74 +7,126 @@
 <p align="center">
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white">
   <img alt="CMake" src="https://img.shields.io/badge/CMake-%E2%89%A53.16-064F8C?logo=cmake&logoColor=white">
-  <img alt="Sem dependências" src="https://img.shields.io/badge/depend%C3%AAncias-nenhuma-success">
+  <img alt="Sem dependências" src="https://img.shields.io/badge/render-sem%20depend%C3%AAncias-success">
   <img alt="Testes" src="https://img.shields.io/badge/testes-ctest-brightgreen">
-  <img alt="Status" src="https://img.shields.io/badge/status-em%20desenvolvimento-orange">
 </p>
 
 <p align="center">
-  <img src="docs/imagens/coffee-base.png" alt="Cafeteria renderizada por ray casting" width="480">
+  <img src="docs/imagens/cena-final.png" alt="Cafeteria renderizada por ray casting" width="400">
+  <img src="docs/imagens/cafeteria-referencia.png" alt="Imagem de referencia" width="400">
 </p>
 
-<p align="center"><i>Renderização atual do motor (500x500).</i></p>
+<p align="center"><i>À esquerda, a vista final (500x500) do nosso ray casting; à direita, a referência que inspirou a cena.</i></p>
 
 ---
 
 ## 📖 Sobre o projeto
 
-Trabalho final de Computação Gráfica I: um cenário de **cafeteria** com balcão de mármore, máquina de café, banquetas, mesas com luminárias pendentes e xícaras, montado com esferas, cilindros, cones e malhas de triângulos.
+Trabalho final de Computação Gráfica I: uma **cafeteria** com balcão, máquina de café, moedores,
+prateleiras com copos e bules, luminárias pendentes, mesas com xícaras, cadeiras e uma janela por onde
+entra o sol.
 
-Cada pixel dispara um raio a partir da câmera. O objeto mais próximo atingido é sombreado pelo modelo de Phong, e um raio de sombra é lançado até cada luz para decidir se ela ilumina o ponto. Tudo é calculado na CPU, sem OpenGL, Raylib ou qualquer outra dependência.
+Cada pixel dispara um raio a partir da câmera. O objeto mais próximo atingido é sombreado pelo modelo de
+Phong, e um raio de sombra é lançado até cada luz. Tudo é calculado na CPU: interseções, iluminação,
+texturas, leitura de PNG (com o nosso próprio zlib), transformações e projeções.
 
-## ✨ Funcionalidades implementadas
+O **OpenGL só aparece na janela opcional** (`coffee_gui`), e apenas para exibir os pixels já calculados.
 
-### 🔷 Núcleo e geometria
-- **Vec3**: operações vetoriais, produto escalar e vetorial, reflexão.
-- **Ray** e **HitRecord**: raio e resultado de interseção.
-- **Esfera**, **cilindro** (com tampas) e **cone** (com base): interseção analítica.
-- **Malha de triângulos**: interseção de Möller-Trumbore, com fábricas de caixa e quadrilátero.
+## ✨ Funcionalidades
 
-### 💡 Iluminação e materiais
-- **Material** com coeficientes Ka, Kd, Ks e brilho (8 materiais na cena).
-- **Luz ambiente** e **luz pontual**.
-- **Modelo de Phong**: componentes ambiente, difusa e especular.
-- **Sombras** por raio de sombra.
+- **Formas:** esfera, cilindro e cone (com eixo arbitrário) e malhas de triângulos (caixas, quadriláteros, OBJ).
+- **Materiais e textura:** 19 materiais Phong; piso com textura PNG mapeada por UV.
+- **Transformações:**
+  - translação, escala e rotação em x, y e z;
+  - rotação em eixo arbitrário (quatérnio);
+  - cisalhamento e espelho em plano arbitrário.
+- **Luzes:** ambiente, pontual, direcional (sol pela janela) e spot (pendentes), todas com sombra.
+- **Câmera:** Eye, At, Up, distância focal e janela; zoom in e zoom out.
+- **Projeções:** perspectiva (vistas com 1, 2 e 3 pontos de fuga), ortográfica e oblíqua.
+- **Interatividade:**
+  - pick (objeto no pixel);
+  - terminal para transformar objetos e mover a câmera;
+  - janela GLUT com clique e atalhos.
+- **Testes:** 16 executáveis com `ctest`.
 
-### 🎥 Câmera e imagem
-- **Câmera em perspectiva** com Eye, At, Up, distância focal e janela (xmin, xmax, ymin, ymax).
-- **Imagem 500x500** gravada em PPM.
+Onde cada requisito está no código: [`docs/REQUISITOS.md`](docs/REQUISITOS.md).
+Preparação para a arguição: [`docs/ARGUICAO.md`](docs/ARGUICAO.md).
 
-### ✅ Qualidade
-- **Testes automatizados** das interseções, da câmera e dos raios de sombra, executados com `ctest`.
+## 🛠️ Como compilar
 
-## 🛠️ Como compilar e rodar
+Pré-requisitos: `g++` ou `clang++` com C++17, e `cmake` >= 3.16.
 
-### Pré-requisitos
-- `g++` com suporte a C++17
-- `cmake` >= 3.16
+A janela é opcional e precisa de OpenGL + GLUT:
+- **macOS:** já vem instalado.
+- **Linux:** `sudo apt install freeglut3-dev`.
+- **Windows (MSYS2):** `pacman -S mingw-w64-x86_64-freeglut`.
 
-### Passo a passo (Linux/Mac)
+Sem GLUT, o CMake só deixa de compilar o `coffee_gui`.
 
 ```bash
-# 1. Clonar
 git clone https://github.com/EstherMart/cg-coffee-simulation.git
 cd cg-coffee-simulation
-
-# 2. Compilar
-mkdir build && cd build
-cmake ..
-make
-
-# 3. Rodar os testes (opcional)
-ctest --output-on-failure
-cd ..
-
-# 4. Gerar a imagem (a partir da raiz do repositório)
-./build/coffee
+cmake -S . -B build
+cmake --build build
+(cd build && ctest --output-on-failure)   # testes (opcional)
 ```
 
-A imagem é gravada em `output/coffee.ppm`. Para converter para PNG: `convert output/coffee.ppm output/coffee.png` (ImageMagick).
+Rode os comandos a partir da **raiz do repositório**: a textura e a cadeira são lidas de `assets/`.
+
+## 🖼️ Como visualizar a cena
+
+```bash
+./build/coffee                                   # vista final em output/coffee.png
+./build/coffee --list-views                      # final, zoom_in, zoom_out, fuga1, fuga2, fuga3, orto, obliqua
+./build/coffee --view fuga3 --out output/fuga3.png
+./build/coffee --size 800                        # imagem 800x800
+open output/coffee.png                           # macOS (Linux: xdg-open)
+```
+
+**Print do cenário final:** `./build/coffee --view final --out docs/imagens/cena-final.png`
+
+## 🎮 Terminal interativo
+
+```bash
+./build/coffee --interactive                     # digite help para ver os comandos
+./build/coffee --interactive < demos/arguicao.txt  # roteiro pronto da apresentação
+```
+
+Cada comando que muda a cena regrava `output/interativo.png`. Abra de novo a imagem
+(`open output/interativo.png`) para ver o resultado, ou use a janela (`coffee_gui`), que atualiza sozinha.
+
+```
+> translate stool_1 0.4 0 0          # move a banqueta 1 (perna + assento) 0.4 em x
+> rotate grinder_1 y 45              # gira o moedor 45° em torno do eixo y
+> rotate table2_cup axis 1 1 0 30    # gira 30° em torno do eixo (1,1,0) (quatérnio)
+> scale sugar_bowl 1.5               # aumenta o açucareiro 1.5x
+> shear coffee_bag_2 xy 0.4          # cisalha um pacote de café
+> mirror stool_2 3.6 0 0 1 0 0       # espelha a banqueta 2 no plano x = 3.6
+> pick 250 250                       # qual objeto está no pixel (250, 250)
+> zoom 0.5                           # zoom in (2 = zoom out)
+> view fuga2                         # troca para a vista com 2 pontos de fuga
+> camera eye 4 1.7 6                 # muda o Eye (também: at, up, d, window)
+```
+
+- Rotação, escala e cisalhamento são feitos em torno do próprio objeto.
+- Um nome sem correspondência exata pega o grupo de peças com o mesmo prefixo (`stool_1` → `stool_1_leg` e `stool_1_seat`).
+- Use `list` para ver os nomes.
+
+## 🪟 Janela (opcional)
+
+```bash
+./build/coffee_gui
+```
+
+- **Clique:** pick (o objeto fica destacado em amarelo).
+- **`1`–`8`:** vistas.
+- **`+` / `-`:** zoom.
+- **`p` / `o` / `b`:** perspectiva, ortográfica e oblíqua.
+- **Setas e PgUp/PgDn:** movem o objeto selecionado.
+- **`r` / `R`:** giram o objeto selecionado.
+- O terminal continua aceitando os comandos acima ao mesmo tempo (exceto no Windows, onde a janela usa só mouse e teclado).
 
 ---
 
-Roadmap, requisitos da disciplina e estrutura do código em [`docs/PLANEJAMENTO.md`](docs/PLANEJAMENTO.md).
+Onde está cada requisito: [`docs/REQUISITOS.md`](docs/REQUISITOS.md). Estrutura do código e preparação
+para a arguição: [`docs/ARGUICAO.md`](docs/ARGUICAO.md).
