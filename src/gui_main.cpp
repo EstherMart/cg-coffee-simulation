@@ -27,10 +27,11 @@
 #include "ui/Pick.h"
 
 namespace {
-constexpr int kSize = 500;
+constexpr int kDefaultSize = 500;  // aumente arrastando a borda ou com `coffee_gui 900`
 const char* const kKeys =
     "Janela: clique = pick | 1-8 = vistas | +/- = zoom | p/o/b = perspectiva/orto/obliqua\n"
     "        setas = move o selecionado em x/z | PgUp/PgDn = em y | r/R = gira o selecionado em y\n"
+    "        arraste a borda da janela para aumentar (a cena e renderizada de novo no tamanho novo).\n"
     "        Esc = sair. No terminal, os comandos de 'help' tambem funcionam.\n";
 
 Session* gSession = nullptr;
@@ -64,6 +65,21 @@ void display() {
     glRasterPos2i(-1, -1);
     glDrawPixels(gSession->width, gSession->height, GL_RGB, GL_UNSIGNED_BYTE, gPixels.data());
     glutSwapBuffers();
+}
+
+// Janela redimensionada: renderiza de novo no tamanho novo, sempre quadrado (a janela
+// da camera e quadrada; um retangulo esticaria a imagem). O pick usa o mesmo tamanho.
+void reshape(int width, int height) {
+    const int size = std::max(width, height);
+    if (width != height) {
+        glutReshapeWindow(size, size);  // chama reshape de novo, ja quadrada
+        return;
+    }
+    if (size == gSession->width) return;
+    gSession->width = gSession->height = size;
+    glViewport(0, 0, size, size);
+    std::cout << "janela " << size << "x" << size << "\n> " << std::flush;
+    refresh();
 }
 
 // Executa um comando do terminal e re-renderiza se algo mudou.
@@ -130,13 +146,16 @@ void pollTerminal(int) {
 
 int main(int argc, char** argv) {
     glutInit(&argc, argv);
-    Session session{buildCoffeeShop(), *findView("final"), kSize, kSize, "output/interativo.png"};
+    // Tamanho inicial opcional: `coffee_gui 900` abre uma janela 900x900.
+    const int size = argc > 1 && std::atoi(argv[1]) > 0 ? std::atoi(argv[1]) : kDefaultSize;
+    Session session{buildCoffeeShop(), *findView("final"), size, size, "output/interativo.png"};
     gSession = &session;
 
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
-    glutInitWindowSize(kSize, kSize);
+    glutInitWindowSize(size, size);
     glutCreateWindow("Cafeteria");
     glutDisplayFunc(display);
+    glutReshapeFunc(reshape);
     glutMouseFunc(mouse);
     glutKeyboardFunc(keyboard);
     glutSpecialFunc(special);
