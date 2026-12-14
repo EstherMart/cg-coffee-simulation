@@ -26,7 +26,9 @@ public:
     AABB bounds() const override;
 
     // Aplica a matriz em todos os vertices; com espelho (det < 0) reordena as faces.
-    void transform(const Mat4& m);
+    void transform(const Mat4& m) override;
+    // Malha aceita qualquer matriz afim inversivel (inclusive cisalhamento).
+    bool canTransform(const Mat4& m) const override { return m.determinant() != 0.0; }
 
     // Paralelepipedo alinhado aos eixos, de `min` ate `max`.
     static TriangleMesh box(const Vec3& min, const Vec3& max);

@@ -2,6 +2,7 @@
 #include "geometry/AABB.h"
 #include "geometry/HitRecord.h"
 #include "geometry/Ray.h"
+#include "math/Mat4.h"
 
 // Interface comum a todas as formas que um raio pode atingir.
 class Shape {
@@ -13,4 +14,10 @@ public:
 
     // Menor caixa alinhada aos eixos que contem a forma inteira.
     virtual AABB bounds() const = 0;
+
+    // Aplica a matriz de transformacao na forma. Chame so se canTransform(m).
+    virtual void transform(const Mat4& m) = 0;
+
+    // Verdadeiro se a forma aceita `m` sem deixar de ser do mesmo tipo.
+    virtual bool canTransform(const Mat4& m) const = 0;
 };

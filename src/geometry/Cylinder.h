@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry/Shape.h"
+#include "geometry/Similarity.h"
 #include "math/Mat4.h"
 
 // Cilindro fechado (com tampas), com eixo arbitrario.
@@ -19,7 +20,9 @@ public:
     // espelho, escala uniforme): base como ponto, eixo como vetor, raio e
     // altura multiplicados pela escala.
     // Lanca std::invalid_argument para qualquer outra; a forma fica intacta.
-    void transform(const Mat4& m);
+    void transform(const Mat4& m) override;
+    // So semelhancas mantem a forma (ver geometry/Similarity.h).
+    bool canTransform(const Mat4& m) const override { return isSimilarity(m); }
 
 private:
     Vec3 base_;  // centro da tampa inferior

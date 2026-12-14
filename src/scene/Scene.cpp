@@ -35,3 +35,21 @@ bool Scene::isOccluded(const Ray& ray, double tMin, double maxDistance) const {
 void Scene::forEachObject(const std::function<void(const SceneObject&)>& visit) const {
     for (const auto& object : objects_) visit(*object);
 }
+
+const SceneObject* Scene::find(const std::string& name) const {
+    for (const auto& object : objects_) {
+        if (object->name == name) return object.get();
+    }
+    return nullptr;
+}
+
+TransformResult Scene::transformObject(const std::string& name, const Mat4& m) {
+    for (auto& object : objects_) {
+        if (object->name != name) continue;
+        if (!object->shape->canTransform(m)) return TransformResult::NotSupported;
+        object->shape->transform(m);
+        object->box = object->shape->bounds();  // a caixa acompanha a forma
+        return TransformResult::Applied;
+    }
+    return TransformResult::NotFound;
+}

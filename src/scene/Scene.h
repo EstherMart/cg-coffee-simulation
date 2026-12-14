@@ -12,16 +12,23 @@ struct SceneObject {
     std::string name;
     std::unique_ptr<Shape> shape;
     Material material;
-    AABB box;  // caixa da forma, calculada em Scene::add (a forma nao muda depois)
+    AABB box;  // caixa da forma, recalculada em Scene::add e Scene::transformObject
     bool castsShadow = true;  // false: nao bloqueia luz (ex.: ceu atras da janela)
+};
+
+// Resultado de Scene::transformObject (fluxo esperado, sem excecao).
+enum class TransformResult {
+    Applied,      // transformacao aplicada
+    NotFound,     // nenhum objeto com esse nome
+    NotSupported  // a forma nao aceita a matriz (ex.: cisalhar uma esfera)
 };
 
 class Scene {
 public:
     Color ambientLight{0.2, 0.2, 0.2};
-    std::vector<PointLight> lights;                   // pontuais (1.5.1)
-    std::vector<DirectionalLight> directionalLights;  // direcionais (1.5.3)
-    std::vector<SpotLight> spotLights;                // spots (1.5.2)
+    std::vector<PointLight> lights;                   // pontuais
+    std::vector<DirectionalLight> directionalLights;  // direcionais
+    std::vector<SpotLight> spotLights;                // spots
 
     // Adiciona um objeto e retorna um ponteiro para ele (valido enquanto a cena existir).
     // `castsShadow` = false deixa o objeto visivel, mas transparente para raios de sombra.
@@ -33,6 +40,12 @@ public:
 
     // Verdadeiro se algum objeto bloqueia o raio antes de `maxDistance` (raio de sombra).
     bool isOccluded(const Ray& ray, double tMin, double maxDistance) const;
+
+    // Objeto pelo nome, ou nullptr.
+    const SceneObject* find(const std::string& name) const;
+
+    // Aplica `m` na forma do objeto e recalcula a caixa envolvente.
+    TransformResult transformObject(const std::string& name, const Mat4& m);
 
     // Percorre os objetos na ordem em que foram adicionados, somente leitura.
     void forEachObject(const std::function<void(const SceneObject&)>& visit) const;
