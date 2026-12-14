@@ -70,6 +70,16 @@ void sceneObjectKeepsItsBox() {
     CHECK_NEAR(object->box.min.x, 1);
     CHECK_NEAR(object->box.max.z, 5);
 }
+// Objeto com castsShadow = false aparece para o raio primario, mas nao faz sombra.
+void objectThatCastsNoShadowDoesNotOcclude() {
+    Scene scene;
+    const Material material{{0, 0, 0}, {1, 1, 1}, {0, 0, 0}, 1};
+    scene.add("sky", std::make_unique<Sphere>(Vec3(0, 5, 0), 1), material, /*castsShadow=*/false);
+    const Ray up{{0, 0, 0}, {0, 1, 0}};
+    CHECK(!scene.isOccluded(up, 1e-4, 10.0));
+    HitRecord hit;
+    CHECK(scene.closestHit(up, 1e-4, 10.0, hit) != nullptr);
+}
 }  // namespace
 
 int main() {
@@ -80,5 +90,6 @@ int main() {
     flatBoxIsStillHit();
     sceneResultsMatchWithBoxCulling();
     sceneObjectKeepsItsBox();
+    objectThatCastsNoShadowDoesNotOcclude();
     return 0;
 }

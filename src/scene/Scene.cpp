@@ -1,9 +1,9 @@
 #include "scene/Scene.h"
 
 const SceneObject* Scene::add(std::string name, std::unique_ptr<Shape> shape,
-                              const Material& material) {
-    objects_.push_back(
-        std::make_unique<SceneObject>(SceneObject{std::move(name), std::move(shape), material, {}}));
+                              const Material& material, bool castsShadow) {
+    objects_.push_back(std::make_unique<SceneObject>(
+        SceneObject{std::move(name), std::move(shape), material, {}, castsShadow}));
     objects_.back()->box = objects_.back()->shape->bounds();
     return objects_.back().get();
 }
@@ -25,6 +25,7 @@ const SceneObject* Scene::closestHit(const Ray& ray, double tMin, double tMax,
 bool Scene::isOccluded(const Ray& ray, double tMin, double maxDistance) const {
     HitRecord unused;
     for (const auto& object : objects_) {
+        if (!object->castsShadow) continue;
         if (!object->box.intersects(ray, tMin, maxDistance)) continue;
         if (object->shape->intersect(ray, tMin, maxDistance, unused)) return true;
     }

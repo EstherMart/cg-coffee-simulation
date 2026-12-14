@@ -13,6 +13,7 @@ struct SceneObject {
     std::unique_ptr<Shape> shape;
     Material material;
     AABB box;  // caixa da forma, calculada em Scene::add (a forma nao muda depois)
+    bool castsShadow = true;  // false: nao bloqueia luz (ex.: ceu atras da janela)
 };
 
 class Scene {
@@ -23,7 +24,9 @@ public:
     std::vector<SpotLight> spotLights;                // spots (1.5.2)
 
     // Adiciona um objeto e retorna um ponteiro para ele (valido enquanto a cena existir).
-    const SceneObject* add(std::string name, std::unique_ptr<Shape> shape, const Material& material);
+    // `castsShadow` = false deixa o objeto visivel, mas transparente para raios de sombra.
+    const SceneObject* add(std::string name, std::unique_ptr<Shape> shape, const Material& material,
+                           bool castsShadow = true);
 
     // Objeto mais proximo atingido pelo raio em [tMin, tMax), ou nullptr.
     const SceneObject* closestHit(const Ray& ray, double tMin, double tMax, HitRecord& hit) const;
