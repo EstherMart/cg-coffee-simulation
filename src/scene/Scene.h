@@ -18,7 +18,9 @@ struct SceneObject {
 class Scene {
 public:
     Color ambientLight{0.2, 0.2, 0.2};
-    std::vector<PointLight> lights;
+    std::vector<PointLight> lights;                   // pontuais (1.5.1)
+    std::vector<DirectionalLight> directionalLights;  // direcionais (1.5.3)
+    std::vector<SpotLight> spotLights;                // spots (1.5.2)
 
     // Adiciona um objeto e retorna um ponteiro para ele (valido enquanto a cena existir).
     const SceneObject* add(std::string name, std::unique_ptr<Shape> shape, const Material& material);
