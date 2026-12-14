@@ -1,0 +1,151 @@
+// Interface grafica: janela GLUT que so EXIBE a imagem do nosso ray casting.
+// O OpenGL nao calcula nada da cena: recebe os pixels prontos (glDrawPixels).
+// Mouse faz o pick; teclado troca vista, zoom, projecao e move o objeto
+// selecionado; o terminal continua aceitando os mesmos comandos do modo --interactive.
+#define GL_SILENCE_DEPRECATION
+#ifdef __APPLE__
+#include <GLUT/glut.h>
+#else
+#include <GL/glut.h>
+#endif
+
+#ifndef _WIN32
+#include <sys/select.h>
+#include <unistd.h>
+#endif
+
+#include <algorithm>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "render/Renderer.h"
+#include "scene/CoffeeShop.h"
+#include "scene/Views.h"
+#include "ui/Console.h"
+#include "ui/Pick.h"
+
+namespace {
+constexpr int kSize = 500;
+const char* const kKeys =
+    "Janela: clique = pick | 1-8 = vistas | +/- = zoom | p/o/b = perspectiva/orto/obliqua\n"
+    "        setas = move o selecionado em x/z | PgUp/PgDn = em y | r/R = gira o selecionado em y\n"
+    "        Esc = sair. No terminal, os comandos de 'help' tambem funcionam.\n";
+
+Session* gSession = nullptr;
+std::vector<unsigned char> gPixels;  // RGB, linha 0 embaixo (convencao do OpenGL)
+std::string gSelected;               // objeto escolhido pelo pick
+
+// Renderiza a cena (a mao) e copia para o buffer da janela, destacando o selecionado.
+void refresh() {
+    const Session& s = *gSession;
+    const Image image = render(s.scene, s.camera, s.width, s.height);
+    gPixels.assign(s.width * s.height * 3, 0);
+    for (int row = 0; row < s.height; ++row) {
+        for (int column = 0; column < s.width; ++column) {
+            Color c = image.at(column, row);
+            if (!gSelected.empty()) {
+                const auto hit = pick(s.scene, s.camera, column, row, s.width, s.height);
+                if (hit && hit->name == gSelected) c = c * 0.6 + Color(1.0, 0.85, 0.2) * 0.4;
+            }
+            unsigned char* p = &gPixels[((s.height - 1 - row) * s.width + column) * 3];
+            for (int i = 0; i < 3; ++i) {
+                const double v = i == 0 ? c.x : (i == 1 ? c.y : c.z);
+                p[i] = static_cast<unsigned char>(std::min(1.0, std::max(0.0, v)) * 255.0 + 0.5);
+            }
+        }
+    }
+    glutPostRedisplay();
+}
+
+void display() {
+    glClear(GL_COLOR_BUFFER_BIT);
+    glRasterPos2i(-1, -1);
+    glDrawPixels(gSession->width, gSession->height, GL_RGB, GL_UNSIGNED_BYTE, gPixels.data());
+    glutSwapBuffers();
+}
+
+// Executa um comando do terminal e re-renderiza se algo mudou.
+void run(const std::string& command) {
+    const CommandResult result = execute(*gSession, command);
+    if (!result.message.empty()) std::cout << result.message << "\n";
+    if (result.quit) std::exit(0);
+    if (result.rerender) refresh();
+}
+
+void mouse(int button, int state, int x, int y) {
+    if (button != GLUT_LEFT_BUTTON || state != GLUT_DOWN) return;
+    const auto hit = pick(gSession->scene, gSession->camera, x, y, gSession->width, gSession->height);
+    gSelected = hit ? hit->name : "";
+    std::cout << (hit ? "pick: \"" + hit->name + "\"" : "pick: fundo") << "\n> " << std::flush;
+    glutSetWindowTitle(hit ? ("Cafeteria - " + hit->name).c_str() : "Cafeteria");
+    refresh();
+}
+
+void keyboard(unsigned char key, int, int) {
+    static const char* const kViews[] = {"final", "zoom_in", "zoom_out", "fuga1",
+                                         "fuga2", "fuga3",   "orto",     "obliqua"};
+    if (key == 27) std::exit(0);
+    if (key >= '1' && key <= '8') run(std::string("view ") + kViews[key - '1']);
+    else if (key == '+' || key == '=') run("zoom 0.8");
+    else if (key == '-') run("zoom 1.25");
+    else if (key == 'p') run("projection perspective");
+    else if (key == 'o') run("projection ortho");
+    else if (key == 'b') run("projection oblique");
+    else if ((key == 'r' || key == 'R') && !gSelected.empty())
+        run("rotate " + gSelected + " y " + (key == 'r' ? "15" : "-15"));
+}
+
+void special(int key, int, int) {
+    if (gSelected.empty()) return;
+    const char* offset = nullptr;
+    if (key == GLUT_KEY_LEFT) offset = " -0.1 0 0";
+    else if (key == GLUT_KEY_RIGHT) offset = " 0.1 0 0";
+    else if (key == GLUT_KEY_UP) offset = " 0 0 -0.1";
+    else if (key == GLUT_KEY_DOWN) offset = " 0 0 0.1";
+    else if (key == GLUT_KEY_PAGE_UP) offset = " 0 0.1 0";
+    else if (key == GLUT_KEY_PAGE_DOWN) offset = " 0 -0.1 0";
+    if (offset) run("translate " + gSelected + offset);
+}
+
+#ifndef _WIN32
+// Le comandos do terminal sem travar a janela (select com tempo zero).
+// No Windows o console nao aceita select: la a janela funciona so com mouse e teclado.
+void pollTerminal(int) {
+    fd_set input;
+    FD_ZERO(&input);
+    FD_SET(STDIN_FILENO, &input);
+    timeval noWait{0, 0};
+    if (select(STDIN_FILENO + 1, &input, nullptr, nullptr, &noWait) > 0) {
+        std::string line;
+        if (!std::getline(std::cin, line)) std::exit(0);
+        run(line);
+        std::cout << "> " << std::flush;
+    }
+    glutTimerFunc(50, pollTerminal, 0);
+}
+#endif
+}  // namespace
+
+int main(int argc, char** argv) {
+    glutInit(&argc, argv);
+    Session session{buildCoffeeShop(), *findView("final"), kSize, kSize, "output/interativo.png"};
+    gSession = &session;
+
+    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
+    glutInitWindowSize(kSize, kSize);
+    glutCreateWindow("Cafeteria");
+    glutDisplayFunc(display);
+    glutMouseFunc(mouse);
+    glutKeyboardFunc(keyboard);
+    glutSpecialFunc(special);
+#ifndef _WIN32
+    glutTimerFunc(50, pollTerminal, 0);
+#endif
+
+    std::cout << kKeys << helpText() << "\n> " << std::flush;
+    refresh();
+    glutMainLoop();
+    return 0;
+}
