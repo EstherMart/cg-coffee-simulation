@@ -115,8 +115,12 @@ Cada comando que muda a cena regrava `output/interativo.png`. Abra de novo a ima
 ## 🪟 Janela (opcional)
 
 ```bash
-./build/coffee_gui
+./build/coffee_gui          # 500x500
+./build/coffee_gui 900      # já abre grande, bom para o projetor
 ```
+
+A janela pode ser aumentada arrastando a borda. A cena é renderizada de novo no tamanho novo.
+Lista de objetos e comandos prontos para apresentar: seção 6 de [`docs/ARGUICAO.md`](docs/ARGUICAO.md).
 
 - **Clique:** pick (o objeto fica destacado em amarelo).
 - **`1`–`8`:** vistas.

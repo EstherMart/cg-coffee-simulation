@@ -174,8 +174,96 @@ Exemplos no terminal interativo:
 > projection ortho / view obliqua
 ```
 
-## 6. Como pedir ajuda em prompts futuros
+## 6. Apresentação ao vivo: janela, objetos e comandos
+
+### Janela grande para o projetor
+- Abra já grande com `./build/coffee_gui 900`, ou arraste a borda da janela. A cena é renderizada
+  de novo no tamanho novo, sempre quadrada (a janela da câmera é quadrada; um retângulo
+  esticaria a imagem).
+- Quanto maior a janela, mais lento cada quadro: 500×500 leva cerca de 0.2 s e 900×900 cerca de
+  0.5 s. Com um objeto selecionado (destaque amarelo), o tempo quase dobra.
+- No `pick coluna linha` digitado no terminal, as coordenadas são do tamanho **atual**: o centro de
+  uma janela 900×900 é `pick 450 450`. O clique do mouse já usa o tamanho certo.
+- Para voltar ao estado inicial depois de muitas transformações, feche e abra de novo. As
+  mudanças não ficam salvas.
+
+### Cuidados de quem apresenta
+- **Use só nomes que existem:** digite `list` antes, ou consulte a tabela abaixo. Um nome
+  errado só mostra "nao existe" e nada muda.
+- **Objeto ou grupo:**
+  - Um nome **exato** move só aquela peça: `moka_1` move o corpo e a tampa `moka_1_lid` fica parada.
+  - Para mover o objeto inteiro, use o nome **do grupo**, que é o prefixo sem correspondência exata: `moka` move as 3 mokas com as tampas.
+  - A mensagem `ok: ... (N peca(s))` diz quantas peças foram movidas.
+- **Cisalhamento e escala não uniforme só funcionam em malha** (veja a coluna "Tipo"). Em
+  esfera, cilindro ou cone o terminal recusa e explica. Isso é bom para mostrar na arguição.
+- **Luzes não são objetos:** mover `pendant_1` ou `lamp` move a cúpula, o cabo e a lâmpada, mas a
+  luz spot ou pontual continua no mesmo lugar.
+- **Valores pequenos:** a sala tem 6 m × 6 m × 3 m. Translações de 0.2 a 0.5 e rotações de 15° a 45°
+  ficam visíveis sem jogar o objeto para dentro da parede.
+- Se o terminal avisar `saiu do primeiro octante`, desfaça com o valor oposto (por exemplo,
+  `translate X 0.5 0 0` desfaz `translate X -0.5 0 0`).
+
+### Objetos da cena (81 peças)
+Tipo: **M** = malha, **E** = esfera, **Ci** = cilindro, **Co** = cone.
+
+| Grupo (move tudo) | Peças | Tipo | O que é |
+|-------------------|-------|------|---------|
+| — | `floor` | M | piso de madeira (textura) |
+| — | `back_wall`, `right_wall`, `ceiling` | M | paredes e teto |
+| — | `left_wall`, `left_wall_front`, `left_wall_below`, `left_wall_above` | M | parede da janela (4 pedaços; `left_wall` é um nome exato e move só a 1ª peça) |
+| `window` | `window_sill`, `window_head`, `window_jamb_back`, `window_jamb_front`, `window_mullion`, `window_transom`, `window_sky` | M | moldura da janela e céu |
+| `counter` | `counter_body`, `counter_top`, `counter_kick`, `counter_cup` | M, Ci | balcão (corpo, tampo, rodapé) e xícara do balcão |
+| — | `coffee_machine`, `machine_boiler` | M, Ci | máquina de café (corpo e boiler, mova os dois) |
+| — | `sugar_bowl` | E | açucareiro |
+| `grinder_1`, `grinder_2`, `grinder` | `grinder_1_body`, `grinder_1_neck`, `grinder_1_hopper` (idem `grinder_2_*`) | Ci, Co | moedores (o 2 é o espelho do 1) |
+| `menu_board` | `menu_board_1`, `menu_board_1_frame` | M | quadro de menu (cisalhado + girado) |
+| `macaron` (só os doces) | `pastry_plate`, `macaron_1..3` | Ci, E | prato com doces |
+| — | `tray` | Ci | bandeja encostada no fundo |
+| `shelf` | `shelf_low`, `shelf_high`, `shelf_cup_1..4` | M, Ci | prateleiras e copos brancos |
+| `paper_cups` | `paper_cups_1..3` | Ci | pilhas de copos |
+| `coffee_bag` | `coffee_bag_1..4` | M | pacotes de café |
+| `moka` | `moka_1`, `moka_1_lid` (idem 2 e 3) | Ci, Co | bules moka |
+| `stool_1`, `stool_2`, `stool` | `stool_1_leg`, `stool_1_seat` (idem 2) | Ci | banquetas |
+| `table` | `table_leg`, `table_top`, `table_cup_saucer`, `table_cup` | Ci | mesa da direita com xícara |
+| `lamp` | `lamp_cord`, `lamp_shade`, `lamp_bulb` | Ci, Co, E | luminária da mesa da direita |
+| `table2` | `table2_base`, `table2_leg`, `table2_top`, `table2_cup_saucer`, `table2_cup` | Ci | mesa da esquerda com xícara |
+| — | `chair_1`, `chair_2` | M (OBJ) | cadeiras da mesa da esquerda |
+| `pendant_1..3`, `pendant` | `pendant_1_cord`, `pendant_1_shade`, `pendant_1_bulb` (idem 2 e 3) | Ci, Co, E | pendentes sobre o balcão |
+
+### Translação e rotação: exemplos prontos
+Translação: `translate <nome> dx dy dz` (em metros). Rotação: `rotate <nome> x|y|z graus`, ou
+`rotate <nome> axis ax ay az graus` (quatérnio). Toda rotação é em torno do centro do próprio objeto.
+
+```
+# translação
+translate stool_1 0.4 0 0          # banqueta 1 para a direita
+translate table2 0 0 0.3           # mesa da esquerda (com xícara) para frente
+translate chair_1 -0.2 0 0         # cadeira (malha OBJ) para a esquerda
+translate coffee_bag 0 0 0.05      # os 4 pacotes juntos, um pouco para frente
+translate sugar_bowl 0 0.2 0       # açucareiro "flutuando" 20 cm (mostra a sombra mudando)
+
+# rotação em um eixo
+rotate chair_2 y 45                # cadeira gira 45° em torno do eixo vertical
+rotate grinder_1 y 90              # moedor gira em y
+rotate coffee_bag_1 z 30           # pacote inclina em z
+rotate tray x -20                  # bandeja inclina em x
+
+# rotação em eixo arbitrário (quatérnio)
+rotate table2_cup axis 1 1 0 30
+rotate menu_board axis 0 1 1 25
+rotate chair_1 axis 1 0 1 15
+
+# os outros, para completar
+scale sugar_bowl 1.5               # escala uniforme (qualquer forma)
+scale coffee_bag_2 1 1.5 1         # escala não uniforme (só malha)
+shear chair_1 xy 0.3               # cisalhamento (só malha)
+shear table2_top xy 0.3            # recusado: cilindro
+mirror stool_2 3.6 0 0 1 0 0       # espelho no plano x = 3.6
+```
+
+## 7. Como pedir ajuda em prompts futuros
 - *"Leia docs/REQUISITOS.md e docs/ARGUICAO.md e simule uma arguição sobre transformações, com 8 perguntas e correção."*
 - *"Explique linha a linha `Camera::rayThrough` em src/camera/Camera.cpp como se eu fosse apresentar."*
 - *"Monte um roteiro de 5 minutos de apresentação usando demos/arguicao.txt."*
 - *"Quais perguntas difíceis o professor pode fazer sobre a interseção com o cone (src/geometry/Cone.cpp)?"*
+- *"Usando a seção 6 de docs/ARGUICAO.md, monte uma sequência de 6 comandos de translação e rotação para mostrar ao vivo, só com objetos que existem."*

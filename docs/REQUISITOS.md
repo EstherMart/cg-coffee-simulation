@@ -203,7 +203,9 @@ virada para o lado do observador.
     transformar objetos, mudar a câmera ou a projeção, trocar de vista e fazer pick. Cada
     mudança regrava `output/interativo.png`. A lógica (`execute`) é separada da entrada e saída,
     por isso tem teste (`tests/test_console.cpp`).
-  - **Janela** (`src/gui_main.cpp`, `./build/coffee_gui`): GLUT exibe a imagem.
+  - **Janela** (`src/gui_main.cpp`, `./build/coffee_gui [tamanho]`): GLUT exibe a imagem. Ela
+    pode ser aumentada (arrastando a borda ou com `coffee_gui 900`), e a cena é renderizada de
+    novo no tamanho novo.
     - Clique do mouse: pick.
     - `1`–`8`: vistas.
     - `+`/`-`: zoom.
