@@ -1,0 +1,40 @@
+# Roteiro da arguicao: ./build/coffee --interactive < demos/arguicao.txt
+# Cada comando regrava output/interativo.png. Linhas com # sao ignoradas.
+
+# 2.1 / 2.2 Camera atual (Eye, At, Up, d, janela)
+view final
+camera
+
+# 1.4.1 Translacao: move a banqueta 1 (perna + assento) 0.4 em x
+translate stool_1 0.4 0 0
+
+# 1.4.2 Rotacao em um eixo: gira o moedor 1 45 graus em y
+rotate grinder_1 y 45
+
+# 1.4.2 Rotacao em eixo arbitrario (quaternio): xicara da mesa em torno de (1,1,0)
+rotate table2_cup axis 1 1 0 30
+
+# 1.4.3 Escala: aumenta o acucareiro 1.5x (em torno da base)
+scale sugar_bowl 1.5
+
+# 1.4.4 Cisalhamento: inclina um pacote de cafe (so malhas aceitam)
+shear coffee_bag_2 xy 0.4
+shear sugar_bowl xy 0.4
+
+# 1.4.5 Espelho: banqueta 2 espelhada no plano x = 3.6
+mirror stool_2 3.6 0 0 1 0 0
+
+# 5.1 Pick: objeto no centro da imagem
+pick 250 250
+
+# 3.1.1 Zoom in e zoom out
+zoom 0.5
+zoom 2
+
+# 3.1.2 Pontos de fuga e 3.2 / 3.3 projecoes
+view fuga1
+view fuga2
+view fuga3
+view orto
+view obliqua
+quit
