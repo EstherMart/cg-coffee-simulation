@@ -113,8 +113,9 @@ Cada luz muda só `l`, a distância e `IL`:
 |---------|--------|------------------------|
 | Ray casting (um raio por pixel, sem reflexão recursiva) | é o que o requisito pede e mantém o render em ~0.2 s | ray tracing recursivo (mais caro, não exigido) |
 | Caixa envolvente (AABB) por objeto | descarta a maioria dos objetos sem testar triângulos | BVH (mais complexa, desnecessária para ~80 objetos) |
-| Esfera, cilindro e cone só aceitam semelhanças | cisalhamento ou escala não uniforme não geram mais o mesmo tipo de forma analítica | transformar o raio pela inversa (complica as normais e a explicação) |
-| `canTransform()` + `TransformResult` em vez de exceção | recusar cisalhar uma esfera é um caso esperado, não um erro | `try/catch` como controle de fluxo |
+| Esfera, cilindro e cone deformados usam `AffineShape`: o raio vai pela inversa `M⁻¹` | a equação da forma não muda, e a mesma classe serve para as três | trocar a forma por uma malha (perde a curva exata) |
+| `undo` copia a cena antes de cada comando | simples e serve para qualquer comando | aplicar a matriz inversa (não serve para cor e luz) |
+| `canTransform()` + `TransformResult` em vez de exceção | recusar uma matriz sem inversa é um caso esperado, não um erro | `try/catch` como controle de fluxo |
 | Três structs de luz separadas | três tipos fixos ficam mais simples de explicar; uma única função `lightContribution` evita duplicar a conta | hierarquia `Light` virtual |
 | Projeção como `enum` em `Camera` | só muda a origem e a direção do raio; o resto do pipeline é igual | uma classe de câmera por projeção |
 | `castsShadow = false` no céu da janela | o quadrilátero do céu bloquearia o sol | furar a parede sem céu (a janela ficaria preta) |
@@ -130,8 +131,8 @@ Cada luz muda só `l`, a distância e `IL`:
 3. **Qual a diferença entre a luz direcional e a pontual?** A direcional não tem posição: tem a
    mesma direção em todo ponto e distância infinita para a sombra.
 4. **Como o spot decide se ilumina?** Compara `cos θ` com `cos(corte)`. Dentro do cone, multiplica por `(cos θ)^expoente`.
-5. **Por que a esfera recusa cisalhamento?** Porque o resultado seria um elipsoide inclinado, que
-   não é mais uma esfera. Só a malha aceita, já que transforma os vértices.
+5. **Como a esfera aceita cisalhamento?** A equação não muda. Levamos o raio pela matriz inversa
+   até o espaço da esfera, testamos lá e trazemos o ponto e a normal de volta (`AffineShape`).
 6. **Como girar em torno de um eixo que não passa pela origem?** Com `T(pivô)·R·T(-pivô)`.
    `rotateAround` faz isso com quatérnio.
 7. **Por que o espelho reordena as faces da malha?** Porque o determinante é -1: o espelho
@@ -168,8 +169,8 @@ Exemplos no terminal interativo:
 > rotate chair_2 y 45              # rotação em y em torno do centro da cadeira
 > rotate chair_2 y 45 pivot pick   # rotação em torno do ponto do último pick
 > rotate table2_cup axis 1 1 0 30  # eixo arbitrário (quatérnio)
-> scale sugar_bowl 1.5             # escala uniforme em torno da base
-> shear coffee_bag_2 xy 0.4        # cisalhamento (só malha)
+> scale sugar_bowl* 1.5            # escala uniforme em torno da base (* = todas as peças)
+> shear coffee_bag_2 xy 0.4        # cisalhamento
 > mirror stool_2 3.6 0 0 1 0 0     # espelho no plano x = 3.6
 > pick 250 250                     # objeto no centro da imagem
 > color chair_1 0 0 1              # troca a cor (kd e ka)
@@ -188,8 +189,7 @@ Exemplos no terminal interativo:
   0.5 s. Com um objeto selecionado (destaque amarelo), o tempo quase dobra.
 - No `pick coluna linha` digitado no terminal, as coordenadas são do tamanho **atual**: o centro de
   uma janela 900×900 é `pick 450 450`. O clique do mouse já usa o tamanho certo.
-- Para voltar ao estado inicial depois de muitas transformações, feche e abra de novo. As
-  mudanças não ficam salvas.
+- Para desfazer: `undo`. Para voltar ao início: `reset`.
 
 ### Cuidados de quem apresenta
 - **Use só nomes que existem:** digite `list` antes, ou consulte a tabela abaixo. Um nome
@@ -197,9 +197,10 @@ Exemplos no terminal interativo:
 - **Objeto ou grupo:**
   - Um nome **exato** move só aquela peça: `moka_1` move o corpo e a tampa `moka_1_lid` fica parada.
   - Para mover o objeto inteiro, use o nome **do grupo**, que é o prefixo sem correspondência exata: `moka` move as 3 mokas com as tampas.
+  - Com asterisco, o objeto com todas as peças: `moka_1*` move a moka 1 com a tampa. O
+    clique na janela seleciona só a peça.
   - A mensagem `ok: ... (N peca(s))` diz quantas peças foram movidas.
-- **Cisalhamento e escala não uniforme só funcionam em malha** (veja a coluna "Tipo"). Em
-  esfera, cilindro ou cone o terminal recusa e explica. Isso é bom para mostrar na arguição.
+- **Todas as formas aceitam todas as transformações.** Só é recusado o que achataria o objeto (fator muito perto de zero).
 - **Luzes não são objetos:** mover `pendant_1` ou `lamp` move a cúpula, o cabo e a lâmpada, mas a
   luz spot ou pontual continua no mesmo lugar. Para mover a luz, use `light spot_1 pos x y z`.
 - **Lâmpada "acesa":** `light point_2 off` apaga a luz da luminária, mas a esfera `lamp_bulb` continua
@@ -209,7 +210,7 @@ Exemplos no terminal interativo:
 - Se o terminal avisar `saiu do primeiro octante`, desfaça com o valor oposto (por exemplo,
   `translate X 0.5 0 0` desfaz `translate X -0.5 0 0`).
 
-### Objetos da cena (81 peças)
+### Objetos da cena (85 peças)
 Tipo: **M** = malha, **E** = esfera, **Ci** = cilindro, **Co** = cone.
 
 | Grupo (move tudo) | Peças | Tipo | O que é |
@@ -220,7 +221,7 @@ Tipo: **M** = malha, **E** = esfera, **Ci** = cilindro, **Co** = cone.
 | `window` | `window_sill`, `window_head`, `window_jamb_back`, `window_jamb_front`, `window_mullion`, `window_transom`, `window_sky` | M | moldura da janela e céu |
 | `counter` | `counter_body`, `counter_top`, `counter_kick`, `counter_cup` | M, Ci | balcão (corpo, tampo, rodapé) e xícara do balcão |
 | — | `coffee_machine`, `machine_boiler` | M, Ci | máquina de café (corpo e boiler, mova os dois) |
-| — | `sugar_bowl` | E | açucareiro |
+| `sugar_bowl*` | `sugar_bowl` (corpo), `sugar_bowl_foot`, `sugar_bowl_rim`, `sugar_bowl_lid`, `sugar_bowl_knob` | E, Ci, Co | açucareiro com pé, tampa e puxador |
 | `grinder_1`, `grinder_2`, `grinder` | `grinder_1_body`, `grinder_1_neck`, `grinder_1_hopper` (idem `grinder_2_*`) | Ci, Co | moedores (o 2 é o espelho do 1) |
 | `menu_board` | `menu_board_1`, `menu_board_1_frame` | M | quadro de menu (cisalhado + girado) |
 | `macaron` (só os doces) | `pastry_plate`, `macaron_1..3` | Ci, E | prato com doces |
@@ -246,7 +247,7 @@ translate stool_1 0.4 0 0          # banqueta 1 para a direita
 translate table2 0 0 0.3           # mesa da esquerda (com xícara) para frente
 translate chair_1 -0.2 0 0         # cadeira (malha OBJ) para a esquerda
 translate coffee_bag 0 0 0.05      # os 4 pacotes juntos, um pouco para frente
-translate sugar_bowl 0 0.2 0       # açucareiro "flutuando" 20 cm (mostra a sombra mudando)
+translate sugar_bowl* 0 0.2 0      # açucareiro "flutuando" 20 cm (mostra a sombra mudando)
 
 # rotação em um eixo
 rotate chair_2 y 45                # cadeira gira 45° em torno do eixo vertical
@@ -264,10 +265,10 @@ pick 180 290                                # escolhe um ponto na imagem (ou cli
 rotate chair_2 y 45 pivot pick              # ...e gira em torno dele
 
 # os outros, para completar
-scale sugar_bowl 1.5               # escala uniforme (qualquer forma)
-scale coffee_bag_2 1 1.5 1         # escala não uniforme (só malha)
-shear chair_1 xy 0.3               # cisalhamento (só malha)
-shear table2_top xy 0.3            # recusado: cilindro
+scale sugar_bowl* 1.5              # escala uniforme
+scale table_leg 1 1.5 1            # escala só em y: cresce para cima, com a base fixa
+shear chair_1 xy -0.4              # cisalhamento em malha
+shear lamp_shade xy 0.5            # cisalhamento em cone
 mirror stool_2 3.6 0 0 1 0 0       # espelho no plano x = 3.6
 ```
 

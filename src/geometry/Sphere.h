@@ -14,8 +14,10 @@ public:
     // espelho, escala uniforme): centro como ponto, raio multiplicado pela escala.
     // Lanca std::invalid_argument para qualquer outra; a forma fica intacta.
     void transform(const Mat4& m) override;
-    // So semelhancas mantem a forma (ver geometry/Similarity.h).
+    // So semelhancas mantem a forma (ver geometry/Similarity.h). Para as outras, a cena
+    // embrulha a forma em AffineShape.
     bool canTransform(const Mat4& m) const override { return isSimilarity(m); }
+    std::unique_ptr<Shape> clone() const override { return std::make_unique<Sphere>(*this); }
 
 private:
     Vec3 center_;

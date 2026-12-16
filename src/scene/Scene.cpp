@@ -1,5 +1,7 @@
 #include "scene/Scene.h"
 
+#include "geometry/AffineShape.h"
+
 const SceneObject* Scene::add(std::string name, std::unique_ptr<Shape> shape,
                               const Material& material, bool castsShadow) {
     objects_.push_back(std::make_unique<SceneObject>(
@@ -46,12 +48,30 @@ const SceneObject* Scene::find(const std::string& name) const {
 TransformResult Scene::transformObject(const std::string& name, const Mat4& m) {
     for (auto& object : objects_) {
         if (object->name != name) continue;
-        if (!object->shape->canTransform(m)) return TransformResult::NotSupported;
+        if (!object->shape->canTransform(m)) {
+            auto affine = std::make_unique<AffineShape>(object->shape->clone());
+            if (!affine->canTransform(m)) return TransformResult::NotSupported;
+            object->shape = std::move(affine);
+        }
         object->shape->transform(m);
         object->box = object->shape->bounds();  // a caixa acompanha a forma
         return TransformResult::Applied;
     }
     return TransformResult::NotFound;
+}
+
+Scene Scene::clone() const {
+    Scene copy;
+    copy.ambientLight = ambientLight;
+    copy.lights = lights;
+    copy.directionalLights = directionalLights;
+    copy.spotLights = spotLights;
+    for (const auto& object : objects_) {
+        copy.objects_.push_back(std::make_unique<SceneObject>(
+            SceneObject{object->name, object->shape->clone(), object->material, object->box,
+                        object->castsShadow}));
+    }
+    return copy;
 }
 
 bool Scene::setMaterial(const std::string& name, const Material& material) {

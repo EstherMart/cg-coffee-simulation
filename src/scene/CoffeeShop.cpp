@@ -153,6 +153,15 @@ void addMenuBoard(Scene& scene, const std::string& name, const Vec3& base, const
     scene.add(name, std::make_unique<TriangleMesh>(std::move(board)), kChalkboard);
 }
 
+// Acucareiro: corpo esferico sobre um pe baixo, com tampa de aco (aba + cone) e puxador.
+void addSugarBowl(Scene& scene, const Vec3& base) {
+    scene.add("sugar_bowl_foot", std::make_unique<Cylinder>(base, 0.065, 0.02), kCeramic);
+    scene.add("sugar_bowl", std::make_unique<Sphere>(base + Vec3(0, 0.115, 0), 0.10), kCeramic);
+    scene.add("sugar_bowl_rim", std::make_unique<Cylinder>(base + Vec3(0, 0.172, 0), 0.090, 0.012), kSteel);
+    scene.add("sugar_bowl_lid", std::make_unique<Cone>(base + Vec3(0, 0.184, 0), 0.084, 0.055), kSteel);
+    scene.add("sugar_bowl_knob", std::make_unique<Sphere>(base + Vec3(0, 0.245, 0), 0.020), kSteel);
+}
+
 void addCounter(Scene& scene) {
     scene.add("counter_body", boxMesh({0.8, 0.1, 0.6}, {4.8, 1.1, 1.4}), kOak);
     scene.add("counter_top", boxMesh({0.7, 1.1, 0.5}, {4.9, kCounterTopY, 1.5}), kMarble);
@@ -165,7 +174,7 @@ void addCounter(Scene& scene) {
 
     scene.add("counter_cup", std::make_unique<Cylinder>(Vec3(3.2, kCounterTopY, 1.1), 0.09, 0.11),
               kCeramic);
-    scene.add("sugar_bowl", std::make_unique<Sphere>(Vec3(4.1, 1.27, 1.0), 0.12), kCeramic);
+    addSugarBowl(scene, {4.1, kCounterTopY, 1.0});
 
     // Dois moedores: o segundo e o espelho do primeiro no plano x = 4.1.
     const Vec3 grinderBase(3.75, kCounterTopY, 0.72);

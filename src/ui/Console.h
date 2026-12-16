@@ -3,9 +3,16 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "camera/Camera.h"
 #include "scene/Scene.h"
+
+// Cena guardada antes de um comando, para o `undo`.
+struct SceneSnapshot {
+    Scene scene;
+    std::map<std::string, Color> lightsOff;
+};
 
 // Estado de uma sessao interativa: cena, camera e onde gravar a imagem.
 struct Session {
@@ -16,6 +23,7 @@ struct Session {
     std::string outputPath = "output/interativo.png";
     std::optional<Vec3> lastPick = std::nullopt;  // ponto do ultimo pick, para `pivot pick`
     std::map<std::string, Color> lightsOff = {};  // luzes apagadas e a intensidade que tinham
+    std::vector<SceneSnapshot> undoStack = {};    // mais recente no fim
 };
 
 // Resposta a um comando: texto para o usuario e o que fazer em seguida.

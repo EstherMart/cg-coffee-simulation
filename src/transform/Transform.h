@@ -33,8 +33,8 @@ Mat4 rotateAround(const Vec3& axis, double degrees, const Vec3& pivot = Vec3());
 //   shearZX(k): z' = z + k x      shearZY(k): z' = z + k y
 // O plano de referencia B = 0 nao se move (ex.: shearXY(1) leva (0, 1, 0) em
 // (1, 1, 0) e mantem fixo o plano y = 0). Preserva volume (det = 1) e se desfaz
-// com o fator oposto. Nao preserva a forma: so malhas aceitam (esfera,
-// cilindro e cone lancam std::invalid_argument).
+// com o fator oposto. Nao preserva a forma: a malha move os vertices; esfera,
+// cilindro e cone viram AffineShape (ver Scene::transformObject).
 Mat4 shearXY(double k);
 Mat4 shearXZ(double k);
 Mat4 shearYX(double k);

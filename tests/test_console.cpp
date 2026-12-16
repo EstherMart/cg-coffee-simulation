@@ -135,11 +135,41 @@ void lightCommandsChangeAndSwitchLights() {
     CHECK_NEAR(session.scene.ambientLight.x, 0.2);
 }
 
-void shearOnSphereIsExplainedNotApplied() {
+// Esticar so em y com a base fixa: o objeto cresce para cima e nao atravessa o chao.
+void sphereAcceptsShearAndNonUniformScale() {
     Session session = smallSession();
-    const CommandResult result = execute(session, "shear ball xy 0.5");
-    CHECK(!result.rerender);
-    CHECK(contains(result.message, "nao aceita"));
+    CHECK(execute(session, "scale ball 1 2 1").rerender);
+    CHECK_NEAR(session.scene.find("ball")->box.min.y, 1.5);
+    CHECK_NEAR(session.scene.find("ball")->box.max.y, 3.5);
+    CHECK(execute(session, "shear ball xy 0.5").rerender);
+    CHECK(!execute(session, "scale ball 0.00001").rerender);  // achataria: explica e nao muda
+    CHECK_NEAR(session.scene.find("ball")->box.max.y, 3.5);
+}
+
+void undoRestoresObjectsColorsAndLights() {
+    Session session = smallSession();
+    CHECK(!execute(session, "undo").rerender);
+    execute(session, "translate ball 1 0 0");
+    execute(session, "color ball 0 0 1");
+    execute(session, "light ambient off");
+    execute(session, "translate ball 1");  // invalido: nao entra na pilha
+    CHECK(session.undoStack.size() == 3);
+    CHECK(execute(session, "undo").rerender);
+    CHECK_NEAR(session.scene.ambientLight.x, 0.2);
+    CHECK(session.lightsOff.empty());
+    execute(session, "undo");
+    CHECK_NEAR(session.scene.find("ball")->material.kd.x, 1.0);
+    execute(session, "undo");
+    CHECK_NEAR(session.scene.find("ball")->box.min.x, 1.5);
+}
+
+// Com asterisco: o nome exato e as pecas "nome_*" juntos.
+void starTakesTheWholeObject() {
+    Session session = smallSession();
+    session.scene.add("box_lid", std::make_unique<Sphere>(Vec3(5, 5, 5), 0.5), kMaterial);
+    CHECK(contains(execute(session, "translate box 1 0 0").message, "1 peca(s)"));
+    CHECK(contains(execute(session, "translate box* 1 0 0").message, "2 peca(s)"));
+    CHECK_NEAR(session.scene.find("box_lid")->box.min.x, 5.5);
 }
 
 void leavingTheFirstOctantIsWarned() {
@@ -187,7 +217,9 @@ int main() {
     moveToPutsTheBaseCenterOnThePoint();
     colorChangesTheMaterialAndKeepsTheAmbientRatio();
     lightCommandsChangeAndSwitchLights();
-    shearOnSphereIsExplainedNotApplied();
+    sphereAcceptsShearAndNonUniformScale();
+    undoRestoresObjectsColorsAndLights();
+    starTakesTheWholeObject();
     leavingTheFirstOctantIsWarned();
     badInputGivesUsageInsteadOfCrashing();
     pickAndCameraCommands();

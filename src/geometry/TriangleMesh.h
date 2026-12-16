@@ -29,6 +29,7 @@ public:
     void transform(const Mat4& m) override;
     // Malha aceita qualquer matriz afim inversivel (inclusive cisalhamento).
     bool canTransform(const Mat4& m) const override { return m.determinant() != 0.0; }
+    std::unique_ptr<Shape> clone() const override { return std::make_unique<TriangleMesh>(*this); }
 
     // Paralelepipedo alinhado aos eixos, de `min` ate `max`.
     static TriangleMesh box(const Vec3& min, const Vec3& max);

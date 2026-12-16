@@ -20,7 +20,7 @@ struct SceneObject {
 enum class TransformResult {
     Applied,      // transformacao aplicada
     NotFound,     // nenhum objeto com esse nome
-    NotSupported  // a forma nao aceita a matriz (ex.: cisalhar uma esfera)
+    NotSupported  // matriz sem inversa (achataria a forma)
 };
 
 class Scene {
@@ -44,8 +44,12 @@ public:
     // Objeto pelo nome, ou nullptr.
     const SceneObject* find(const std::string& name) const;
 
-    // Aplica `m` na forma do objeto e recalcula a caixa envolvente.
+    // Aplica `m` na forma do objeto e recalcula a caixa envolvente. Se a forma nao aceita `m`
+    // (ex.: cisalhar uma esfera), ela passa a ser um AffineShape.
     TransformResult transformObject(const std::string& name, const Mat4& m);
+
+    // Copia independente da cena inteira (objetos e luzes).
+    Scene clone() const;
 
     // Troca o material do objeto; false se nao houver objeto com esse nome.
     bool setMaterial(const std::string& name, const Material& material);

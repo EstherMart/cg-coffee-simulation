@@ -28,7 +28,7 @@ requisitos e o código.
 | 1.4.1 | Translação | ✅ | `translate()` em `src/transform/Transform.cpp` | pacotes de café (`addCoffeeBag`); `translate stool_1 0.4 0 0` |
 | 1.4.2 | Rotação em x, y, z | ✅ | `rotateX/Y/Z()` | "tray" (`rotateX(80)`), pacotes (`rotateY`), "coffee_bag_4" (`rotateZ(90)`) |
 | 1.4.2 | Eixo arbitrário (quatérnio) | ✅ | `rotateAround()` + `src/math/Quaternion.h` | "menu_board_1" (eixo (0,1,0.3)), cadeiras; `rotate table2_cup axis 1 1 0 30` |
-| 1.4.3 | Escala | ✅ | `scale()` | pacotes de café (cubo unitário escalado); `scale sugar_bowl 1.5` |
+| 1.4.3 | Escala | ✅ | `scale()` | pacotes de café (cubo unitário escalado); `scale sugar_bowl* 1.5`, `scale table_leg 1 1.5 1` |
 | 1.4.4 | Cisalhamento (+0.5) | ✅ | `shearXY..shearZY()` | "menu_board_1" (`shearZY(-0.18)`); `shear coffee_bag_2 xy 0.4` |
 | 1.4.5 | Espelho em plano arbitrário (+0.5) | ✅ | `mirror(ponto, normal)` | "grinder_2" é o espelho de "grinder_1" no plano x = 4.1 |
 | 1.5.1 | Luz pontual | ✅ | `PointLight` em `src/lighting/Light.h`; laço em `src/render/Shading.cpp` | luz do teto e da luminária da mesa |
@@ -78,7 +78,7 @@ Todas as formas implementam a interface `Shape` (`intersect`, `bounds`, `transfo
 
 | Forma | Arquivo | Interseção | Exemplos na cena |
 |-------|---------|------------|------------------|
-| Esfera | `Sphere.cpp` | equação de 2º grau `|o + t d - c|² = r²` (`solveQuadratic` em `Quadratic.h`) | "sugar_bowl", "macaron_*", lâmpadas |
+| Esfera | `Sphere.cpp` | equação de 2º grau `|o + t d - c|² = r²` (`solveQuadratic` em `Quadratic.h`) | "sugar_bowl" (corpo do açucareiro), "macaron_*", lâmpadas |
 | Cilindro | `Cylinder.cpp` | lateral: 2º grau na componente perpendicular ao eixo, limitada em altura; tampas: planos + teste de raio | mesas, xícaras, copos, corpo dos moedores, cabos |
 | Cone | `Cone.cpp` | 2º grau do cone com eixo arbitrário + disco da base | cúpulas dos pendentes, funis (eixo `-y`), tampa das mokas |
 | Malha | `TriangleMesh.cpp` | Möller-Trumbore por triângulo | piso, paredes, balcão, prateleiras, quadro de menu, pacotes, cadeiras (OBJ) |
@@ -122,8 +122,12 @@ Usamos matrizes 4×4 em coordenadas homogêneas com vetores-coluna (`M * p`). Em
 
 **Como as formas recebem uma matriz** (`Shape::transform` / `canTransform`):
 - **Malha:** transforma todos os vértices. Quando há espelho (det < 0), reordena as faces para a normal continuar apontando para fora.
-- **Esfera, cilindro e cone:** só aceitam **semelhanças** (translação, rotação, espelho e escala uniforme), porque cisalhamento e escala não uniforme deixariam de gerar uma esfera, um cilindro ou um cone. O teste é `isSimilarity` (`src/geometry/Similarity.h`), que verifica `Lᵀ L = s² I`.
-- **Recusa sem exceção:** `Scene::transformObject` devolve `TransformResult::NotSupported`, e o terminal explica o motivo.
+- **Esfera, cilindro e cone, com semelhança** (translação, rotação, espelho e escala uniforme):
+  atualizam centro, eixo, raio e altura. O teste é `isSimilarity` (`src/geometry/Similarity.h`), que verifica `Lᵀ L = s² I`.
+- **Esfera, cilindro e cone, com cisalhamento ou escala não uniforme:** a equação deixaria de valer,
+  então a forma fica intacta dentro de um `AffineShape` (`src/geometry/AffineShape.cpp`). O **raio** vai para o
+  espaço da forma por `M⁻¹`, a interseção é a de sempre, e o ponto e a normal voltam (a normal pela transposta da inversa).
+- **Recusa sem exceção:** matriz sem inversa (achataria o objeto) devolve `TransformResult::NotSupported`, e o terminal explica.
 
 **Onde cada transformação aparece na cena:**
 - `addCoffeeBag`: cubo unitário → `scale(0.12, 0.20, 0.08)` → `rotateY` → `translate`, na ordem `T · R · S`. O "coffee_bag_4" também leva `rotateZ(90)` (deitado).
@@ -214,6 +218,7 @@ virada para o lado do observador.
     - Setas e PgUp/PgDn: movem o objeto selecionado.
     - `r`/`R`: giram o objeto selecionado.
     - O terminal continua aceitando os comandos ao mesmo tempo (leitura não bloqueante com `select`).
+  - **Desfazer** (`undo`): a cena é copiada (`Scene::clone`) antes de cada comando que a muda.
 
 ## 6. Imagem por ray casting
 `render()` (`src/render/Renderer.cpp`) lança um raio por pixel, encontra o objeto mais

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "render/Renderer.h"
+#include "scene/CoffeeShop.h"
 #include "scene/Views.h"
 #include "transform/Transform.h"
 #include "ui/Pick.h"
@@ -35,13 +36,18 @@ struct Target {
     AABB box;
 };
 
-// Nome exato primeiro; senao, todas as pecas "nome_*". std::nullopt se nada casar.
-std::optional<Target> resolve(const Session& session, const std::string& name) {
+// Nome exato primeiro; senao, todas as pecas "nome_*". Com asterisco no fim ("moka_1*"), o
+// nome exato e as pecas "nome_*" juntos. std::nullopt se nada casar.
+std::optional<Target> resolve(const Session& session, const std::string& typed) {
+    std::string name = typed;
+    const bool whole = !name.empty() && name.back() == '*';
+    if (whole) name.pop_back();
+    if (name.empty()) return std::nullopt;
     Target target{name, {}, {}};
     if (const SceneObject* object = session.scene.find(name)) {
         target.names.push_back(name);
         target.box = object->box;
-        return target;
+        if (!whole) return target;
     }
     const std::string prefix = name + "_";
     session.scene.forEachObject([&](const SceneObject& object) {
@@ -60,14 +66,13 @@ Vec3 baseCenterOf(const AABB& box) { return {centerOf(box).x, box.min.y, centerO
 // Aplica `m` em todas as pecas do alvo (ou em nenhuma, se alguma recusar) e traduz o resultado.
 CommandResult applyTransform(Session& session, const Target& target, const Mat4& m,
                              const std::string& what) {
+    const Scene before = session.scene.clone();
     for (const std::string& name : target.names) {
-        if (!session.scene.find(name)->shape->canTransform(m)) {
-            return {"\"" + name + "\" nao aceita " + what +
-                    ": esfera, cilindro e cone so aceitam translacao, rotacao, espelho e escala"
-                    " uniforme (use uma malha)"};
+        if (session.scene.transformObject(name, m) != TransformResult::Applied) {
+            session.scene = before.clone();
+            return {"\"" + name + "\" nao aceita " + what + ": o objeto ficaria achatado (sem volume)"};
         }
     }
-    for (const std::string& name : target.names) session.scene.transformObject(name, m);
 
     // Caixa do alvo depois da transformacao.
     AABB box = session.scene.find(target.names.front())->box;
@@ -457,6 +462,30 @@ CommandResult cmdList(const Session& session) {
     return {std::to_string(count) + " objetos:" + text};
 }
 
+// Comandos que o `undo` desfaz. A camera fica de fora: para ela existem as vistas.
+bool changesScene(const std::string& command) {
+    static const char* const kCommands[] = {"translate", "moveto", "rotate", "scale", "shear",
+                                            "mirror",    "color",  "light",  "reset"};
+    return std::any_of(std::begin(kCommands), std::end(kCommands),
+                       [&](const char* name) { return command == name; });
+}
+
+CommandResult cmdUndo(Session& session) {
+    if (session.undoStack.empty()) return {"nada para desfazer"};
+    session.scene = std::move(session.undoStack.back().scene);
+    session.lightsOff = std::move(session.undoStack.back().lightsOff);
+    session.undoStack.pop_back();
+    return {"ok: ultima mudanca desfeita (restam " + std::to_string(session.undoStack.size()) + ")", true};
+}
+
+// Cena e camera como no inicio do programa. O `undo` traz a cena de volta.
+CommandResult cmdReset(Session& session) {
+    session.scene = buildCoffeeShop();
+    session.lightsOff.clear();
+    session.camera = *findView("final");
+    return {"ok: cena e camera como no inicio", true};
+}
+
 CommandResult cmdInfo(const Session& session, std::istringstream& args) {
     std::string name;
     if (!(args >> name)) return {"uso: info <objeto>"};
@@ -472,14 +501,15 @@ CommandResult cmdInfo(const Session& session, std::istringstream& args) {
 std::string helpText() {
     return "Comandos (rotate, scale e shear usam o proprio objeto como referencia; para escolher\n"
            "outro ponto, termine com: pivot px py pz  ou  pivot pick = ponto do ultimo pick):\n"
-           "  list                               nomes dos objetos\n"
+           "  undo | reset                       desfaz a ultima mudanca | volta ao inicio\n"
+           "  list                               nomes dos objetos (nome* = objeto com todas as pecas)\n"
            "  info <obj>                         caixa envolvente do objeto\n"
            "  translate <obj> dx dy dz           translacao\n"
            "  moveto <obj> x z | x y z           leva o centro da base ate o ponto\n"
            "  rotate <obj> x|y|z graus           rotacao em um eixo\n"
            "  rotate <obj> axis ax ay az graus   rotacao em eixo arbitrario, quaternio\n"
            "  scale <obj> s | sx sy sz           escala\n"
-           "  shear <obj> xy|xz|yx|yz|zx|zy k    cisalhamento, so malhas\n"
+           "  shear <obj> xy|xz|yx|yz|zx|zy k    cisalhamento\n"
            "  mirror <obj> px py pz nx ny nz     espelho no plano ponto+normal\n"
            "  color <obj> r g b                  cor, de 0 a 1\n"
            "  light [<luz> ...]                  lista as luzes\n"
@@ -494,7 +524,8 @@ std::string helpText() {
            "  help | quit";
 }
 
-CommandResult execute(Session& session, const std::string& line) {
+namespace {
+CommandResult dispatch(Session& session, const std::string& line) {
     std::istringstream args(line);
     std::string command;
     if (!(args >> command) || command[0] == '#') return {};
@@ -512,6 +543,8 @@ CommandResult execute(Session& session, const std::string& line) {
     if (command == "zoom") return cmdZoom(session, args);
     if (command == "projection") return cmdProjection(session, args);
     if (command == "view") return cmdView(session, args);
+    if (command == "undo") return cmdUndo(session);
+    if (command == "reset") return cmdReset(session);
     if (command == "list") return cmdList(session);
     if (command == "info") return cmdInfo(session, args);
     if (command == "render") {
@@ -522,6 +555,22 @@ CommandResult execute(Session& session, const std::string& line) {
     if (command == "help") return {helpText()};
     if (command == "quit" || command == "exit") return {"ate mais", false, true};
     return {"comando desconhecido: " + command + " (digite help)"};
+}
+}  // namespace
+
+CommandResult execute(Session& session, const std::string& line) {
+    std::string command;
+    std::istringstream(line) >> command;
+    if (!changesScene(command)) return dispatch(session, line);
+
+    // Guarda a cena antes; so entra na pilha se o comando mudou mesmo alguma coisa.
+    constexpr std::size_t kMaxUndo = 100;
+    SceneSnapshot before{session.scene.clone(), session.lightsOff};
+    CommandResult result = dispatch(session, line);
+    if (!result.rerender) return result;
+    session.undoStack.push_back(std::move(before));
+    if (session.undoStack.size() > kMaxUndo) session.undoStack.erase(session.undoStack.begin());
+    return result;
 }
 
 std::string renderSession(const Session& session) {

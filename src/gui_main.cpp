@@ -63,6 +63,7 @@ void refresh() {
 void display() {
     glClear(GL_COLOR_BUFFER_BIT);
     glRasterPos2i(-1, -1);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);  // linhas RGB sem preenchimento, em qualquer largura
     glDrawPixels(gSession->width, gSession->height, GL_RGB, GL_UNSIGNED_BYTE, gPixels.data());
     glutSwapBuffers();
 }
@@ -129,17 +130,25 @@ void special(int key, int, int) {
 }
 
 #ifndef _WIN32
-// Le comandos do terminal sem travar a janela (select com tempo zero).
+// Le comandos do terminal sem travar a janela (select com tempo zero). Usa read() em vez de
+// std::cin para enxergar todas as linhas de uma vez quando varias sao coladas juntas.
 // No Windows o console nao aceita select: la a janela funciona so com mouse e teclado.
 void pollTerminal(int) {
+    static std::string pending;
     fd_set input;
     FD_ZERO(&input);
     FD_SET(STDIN_FILENO, &input);
     timeval noWait{0, 0};
     if (select(STDIN_FILENO + 1, &input, nullptr, nullptr, &noWait) > 0) {
-        std::string line;
-        if (!std::getline(std::cin, line)) std::exit(0);
-        run(line);
+        char buffer[4096];
+        const ssize_t count = read(STDIN_FILENO, buffer, sizeof(buffer));
+        if (count <= 0) std::exit(0);
+        pending.append(buffer, static_cast<std::size_t>(count));
+        for (std::size_t end = pending.find('\n'); end != std::string::npos; end = pending.find('\n')) {
+            const std::string line = pending.substr(0, end);
+            pending.erase(0, end + 1);
+            run(line);
+        }
         std::cout << "> " << std::flush;
     }
     glutTimerFunc(50, pollTerminal, 0);

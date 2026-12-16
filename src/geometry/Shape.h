@@ -1,4 +1,6 @@
 #pragma once
+#include <memory>
+
 #include "geometry/AABB.h"
 #include "geometry/HitRecord.h"
 #include "geometry/Ray.h"
@@ -20,4 +22,7 @@ public:
 
     // Verdadeiro se a forma aceita `m` sem deixar de ser do mesmo tipo.
     virtual bool canTransform(const Mat4& m) const = 0;
+
+    // Copia independente (usada para desfazer transformacoes).
+    virtual std::unique_ptr<Shape> clone() const = 0;
 };
