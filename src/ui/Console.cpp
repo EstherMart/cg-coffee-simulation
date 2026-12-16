@@ -1,5 +1,6 @@
 #include "ui/Console.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <iostream>
@@ -83,6 +84,37 @@ CommandResult applyTransform(Session& session, const Target& target, const Mat4&
     return {message, true};
 }
 
+// Retira do fim dos argumentos o pivo opcional: "pivot px py pz" ou "pivot pick" (ponto do
+// ultimo pick). Sem ele, `pivot` fica vazio e vale o padrao do comando. Devolve a mensagem
+// de erro, ou vazio se estiver tudo certo.
+std::string takePivot(const Session& session, std::istringstream& args, std::optional<Vec3>& pivot) {
+    const std::string text = args.str();
+    const std::string keyword = " pivot";
+    const size_t at = text.find(keyword + " ");
+    if (at == std::string::npos) {
+        const bool incomplete = text.size() >= keyword.size() &&
+                                text.compare(text.size() - keyword.size(), keyword.size(), keyword) == 0;
+        return incomplete ? "uso do pivo: ... pivot px py pz  ou  ... pivot pick" : "";
+    }
+    std::istringstream tail(text.substr(at + keyword.size()));
+    const auto consumed = args.tellg();
+    args.str(text.substr(0, at));
+    args.seekg(consumed);
+
+    std::string first;
+    tail >> first;
+    if (first == "pick") {
+        if (!session.lastPick) return "nenhum ponto escolhido ainda: faca um pick antes de usar pivot pick";
+        pivot = session.lastPick;
+        return "";
+    }
+    std::istringstream numbers(text.substr(at + keyword.size()));
+    Vec3 point;
+    if (!readVec3(numbers, point)) return "uso do pivo: ... pivot px py pz  ou  ... pivot pick";
+    pivot = point;
+    return "";
+}
+
 // Matriz `m` aplicada em torno de `pivot`: leva o pivo a origem, aplica e volta.
 Mat4 around(const Vec3& pivot, const Mat4& m) { return translate(pivot) * m * translate(-pivot); }
 
@@ -99,40 +131,70 @@ CommandResult cmdTranslate(Session& session, std::istringstream& args) {
     return applyTransform(session, *target, translate(offset), "translacao");
 }
 
+// Leva o centro da base do objeto ate um ponto exato. Com dois numeros (x z) a altura
+// nao muda, entao o que esta no chao continua no chao.
+CommandResult cmdMoveTo(Session& session, std::istringstream& args) {
+    std::string name;
+    std::vector<double> values;
+    double value = 0;
+    args >> name;
+    while (args >> value) values.push_back(value);
+    if (!args.eof() || (values.size() != 2 && values.size() != 3)) {
+        return {"uso: moveto <objeto> x z  (mantem a altura)  ou  moveto <objeto> x y z"
+                "   (posicao do centro da base)"};
+    }
+    const auto target = resolve(session, name);
+    if (!target) return notFound(name);
+    const Vec3 from = baseCenterOf(target->box);
+    const Vec3 to = values.size() == 2 ? Vec3(values[0], from.y, values[1])
+                                       : Vec3(values[0], values[1], values[2]);
+    return applyTransform(session, *target, translate(to - from),
+                          "translacao de " + format(to - from) + " ate " + format(to));
+}
+
 CommandResult cmdRotate(Session& session, std::istringstream& args) {
     std::string name, axis;
+    std::optional<Vec3> chosen;
+    const std::string error = takePivot(session, args, chosen);
+    if (!error.empty()) return {error};
     if (!(args >> name >> axis)) return {"uso: rotate <objeto> x|y|z graus  ou  rotate <objeto> axis ax ay az graus"};
     const auto target = resolve(session, name);
     if (!target) return notFound(name);
-    const Vec3 pivot = centerOf(target->box);  // gira em torno do proprio centro
+    // Sem pivo escolhido, gira em torno do proprio centro.
+    const Vec3 pivot = chosen.value_or(centerOf(target->box));
+    const std::string where = ", pivo " + format(pivot);
 
     double degrees = 0;
     if (axis == "axis") {
         Vec3 direction;
         if (!readVec3(args, direction) || !(args >> degrees)) return {"uso: rotate <objeto> axis ax ay az graus"};
         if (length(direction) == 0) return {"o eixo nao pode ser nulo"};
-        // Eixo arbitrario por quaternio, passando pelo centro do objeto.
+        // Eixo arbitrario por quaternio, passando pelo pivo.
         return applyTransform(session, *target, rotateAround(direction, degrees, pivot),
-                              "rotacao (quaternio) em torno de " + format(direction));
+                              "rotacao (quaternio) em torno de " + format(direction) + where);
     }
     if (!(args >> degrees)) return {"uso: rotate <objeto> x|y|z graus"};
-    if (axis == "x") return applyTransform(session, *target, around(pivot, rotateX(degrees)), "rotacao em x");
-    if (axis == "y") return applyTransform(session, *target, around(pivot, rotateY(degrees)), "rotacao em y");
-    if (axis == "z") return applyTransform(session, *target, around(pivot, rotateZ(degrees)), "rotacao em z");
+    if (axis == "x") return applyTransform(session, *target, around(pivot, rotateX(degrees)), "rotacao em x" + where);
+    if (axis == "y") return applyTransform(session, *target, around(pivot, rotateY(degrees)), "rotacao em y" + where);
+    if (axis == "z") return applyTransform(session, *target, around(pivot, rotateZ(degrees)), "rotacao em z" + where);
     return {"eixo invalido: use x, y, z ou axis"};
 }
 
 CommandResult cmdScale(Session& session, std::istringstream& args) {
     std::string name;
     double sx = 0, sy = 0, sz = 0;
+    std::optional<Vec3> chosen;
+    const std::string error = takePivot(session, args, chosen);
+    if (!error.empty()) return {error};
     if (!(args >> name >> sx)) return {"uso: scale <objeto> s  ou  scale <objeto> sx sy sz"};
     if (!(args >> sy >> sz)) sy = sz = sx;  // um numero so: escala uniforme
     if (sx <= 0 || sy <= 0 || sz <= 0) return {"os fatores de escala devem ser positivos"};
     const auto target = resolve(session, name);
     if (!target) return notFound(name);
-    // Em torno do centro da base, para o objeto continuar apoiado onde estava.
-    return applyTransform(session, *target, around(baseCenterOf(target->box), scale(sx, sy, sz)),
-                          "escala");
+    // Padrao: centro da base, para o objeto continuar apoiado onde estava.
+    const Vec3 pivot = chosen.value_or(baseCenterOf(target->box));
+    return applyTransform(session, *target, around(pivot, scale(sx, sy, sz)),
+                          "escala, pivo " + format(pivot));
 }
 
 CommandResult cmdShear(Session& session, std::istringstream& args) {
@@ -141,14 +203,18 @@ CommandResult cmdShear(Session& session, std::istringstream& args) {
         {"yz", shearYZ}, {"zx", shearZX}, {"zy", shearZY}};
     std::string name, plane;
     double k = 0;
+    std::optional<Vec3> chosen;
+    const std::string error = takePivot(session, args, chosen);
+    if (!error.empty()) return {error};
     if (!(args >> name >> plane >> k)) return {"uso: shear <objeto> xy|xz|yx|yz|zx|zy k"};
     const auto shear = kShears.find(plane);
     if (shear == kShears.end()) return {"par de eixos invalido: use xy, xz, yx, yz, zx ou zy"};
     const auto target = resolve(session, name);
     if (!target) return notFound(name);
-    // Em torno da base: o pe do objeto fica parado e o topo inclina.
-    return applyTransform(session, *target, around(baseCenterOf(target->box), shear->second(k)),
-                          "cisalhamento " + plane);
+    // Padrao: centro da base, o pe do objeto fica parado e o topo inclina.
+    const Vec3 pivot = chosen.value_or(baseCenterOf(target->box));
+    return applyTransform(session, *target, around(pivot, shear->second(k)),
+                          "cisalhamento " + plane + ", pivo " + format(pivot));
 }
 
 CommandResult cmdMirror(Session& session, std::istringstream& args) {
@@ -163,11 +229,161 @@ CommandResult cmdMirror(Session& session, std::istringstream& args) {
     return applyTransform(session, *target, mirror(point, normal), "espelho");
 }
 
+// Troca a cor do objeto: `kd` vira a cor pedida e `ka` acompanha na mesma proporcao que
+// tinha antes. O brilho (ks) nao muda. Uma textura, se houver, e removida.
+CommandResult cmdColor(Session& session, std::istringstream& args) {
+    std::string name;
+    Color color;
+    if (!(args >> name) || !readVec3(args, color)) return {"uso: color <objeto> r g b   (de 0 a 1)"};
+    if (std::min({color.x, color.y, color.z}) < 0 || std::max({color.x, color.y, color.z}) > 1) {
+        return {"cada componente da cor vai de 0 a 1 (ex.: azul = 0 0 1)"};
+    }
+    const auto target = resolve(session, name);
+    if (!target) return notFound(name);
+    const auto sum = [](const Color& c) { return c.x + c.y + c.z; };
+    bool hadTexture = false;
+    for (const std::string& part : target->names) {
+        Material material = session.scene.find(part)->material;
+        // Com textura, `ka` ja e a fracao ambiente da cor; sem ela, e a razao ka / kd.
+        double ambient = sum(material.ka) / 3;
+        if (!material.texture && sum(material.kd) > 0) ambient = sum(material.ka) / sum(material.kd);
+        hadTexture = hadTexture || material.texture;
+        material.kd = color;
+        material.ka = color * ambient;
+        material.texture = nullptr;
+        session.scene.setMaterial(part, material);
+    }
+    return {"ok: cor " + format(color) + " em \"" + name + "\" (" +
+                std::to_string(target->names.size()) + " peca(s))" +
+                (hadTexture ? "; a textura foi removida" : ""),
+            true};
+}
+
+// Uma luz da cena pelo nome do terminal (point_1, spot_2, dir_1, ambient). Os ponteiros que
+// nao se aplicam ao tipo ficam nulos (ex.: a direcional nao tem posicao).
+struct LightRef {
+    std::string name;
+    Color* intensity = nullptr;
+    Vec3* position = nullptr;
+    Vec3* direction = nullptr;
+    double* cutoff = nullptr;
+    double* exponent = nullptr;
+};
+
+std::vector<LightRef> lightsOf(Scene& scene) {
+    std::vector<LightRef> lights;
+    lights.push_back({"ambient", &scene.ambientLight});
+    int n = 0;
+    for (PointLight& l : scene.lights) {
+        lights.push_back({"point_" + std::to_string(++n), &l.intensity, &l.position});
+    }
+    n = 0;
+    for (DirectionalLight& l : scene.directionalLights) {
+        lights.push_back({"dir_" + std::to_string(++n), &l.intensity, nullptr, &l.direction});
+    }
+    n = 0;
+    for (SpotLight& l : scene.spotLights) {
+        lights.push_back({"spot_" + std::to_string(++n), &l.intensity, &l.position, &l.direction,
+                          &l.cutoffDegrees, &l.exponent});
+    }
+    return lights;
+}
+
+std::string describeLight(const Session& session, const LightRef& light) {
+    std::string text = light.name + ":";
+    if (light.position) text += " pos " + format(*light.position);
+    if (light.direction) text += " dir " + format(*light.direction);
+    if (light.cutoff) {
+        char cone[64];
+        std::snprintf(cone, sizeof(cone), " cutoff %.1f exp %.1f", *light.cutoff, *light.exponent);
+        text += cone;
+    }
+    const auto off = session.lightsOff.find(light.name);
+    return text + " color " + format(off == session.lightsOff.end() ? *light.intensity : off->second) +
+           (off == session.lightsOff.end() ? "" : " (apagada)");
+}
+
+// Apagar e por a intensidade em zero; o valor antigo fica guardado para o `on`.
+void switchLight(Session& session, const LightRef& light, bool on) {
+    const auto off = session.lightsOff.find(light.name);
+    if (on && off != session.lightsOff.end()) {
+        *light.intensity = off->second;
+        session.lightsOff.erase(off);
+    } else if (!on && off == session.lightsOff.end()) {
+        session.lightsOff[light.name] = *light.intensity;
+        *light.intensity = {};
+    }
+}
+
+CommandResult cmdLight(Session& session, std::istringstream& args) {
+    static const char* const kUsage =
+        "uso: light                         lista as luzes\n"
+        "     light <luz>|all on|off        acende ou apaga\n"
+        "     light <luz> pos x y z         posicao (pontual e spot)\n"
+        "     light <luz> dir x y z         direcao (direcional e spot)\n"
+        "     light <luz> cutoff graus      meia-abertura do cone (spot)\n"
+        "     light <luz> exp n             concentracao no centro do cone (spot)\n"
+        "     light <luz> color r g b       intensidade";
+    const std::vector<LightRef> lights = lightsOf(session.scene);
+    std::string name, field;
+    if (!(args >> name)) {
+        std::string text = std::to_string(lights.size()) + " luzes:";
+        for (const LightRef& light : lights) text += "\n  " + describeLight(session, light);
+        return {text};
+    }
+    args >> field;
+    if (name == "all") {
+        if (field != "on" && field != "off") return {kUsage};
+        for (const LightRef& light : lights) switchLight(session, light, field == "on");
+        return {field == "on" ? "ok: todas as luzes acesas" : "ok: todas as luzes apagadas", true};
+    }
+    const LightRef* light = nullptr;
+    for (const LightRef& candidate : lights) {
+        if (candidate.name == name) light = &candidate;
+    }
+    if (!light) return {"luz \"" + name + "\" nao existe (use: light)"};
+    if (field.empty()) return {describeLight(session, *light)};
+
+    Vec3 v;
+    double number = 0;
+    if (field == "on" || field == "off") {
+        switchLight(session, *light, field == "on");
+    } else if (field == "pos") {
+        if (!light->position) return {name + " nao tem posicao" + (light->direction ? ": e direcional, use dir" : "")};
+        if (!readVec3(args, v)) return {kUsage};
+        *light->position = v;
+    } else if (field == "dir") {
+        if (!light->direction) return {name + " nao tem direcao" + (light->position ? ": e pontual, ilumina para todos os lados" : "")};
+        if (!readVec3(args, v)) return {kUsage};
+        if (length(v) == 0) return {"a direcao nao pode ser nula"};
+        *light->direction = v;
+    } else if (field == "cutoff") {
+        if (!light->cutoff) return {name + " nao tem cone: so as spots tem cutoff"};
+        if (!(args >> number)) return {kUsage};
+        if (number <= 0 || number > 90) return {"o cutoff e a meia-abertura: entre 0 e 90 graus"};
+        *light->cutoff = number;
+    } else if (field == "exp") {
+        if (!light->exponent) return {name + " nao tem cone: so as spots tem exp"};
+        if (!(args >> number)) return {kUsage};
+        if (number < 0) return {"o expoente nao pode ser negativo"};
+        *light->exponent = number;
+    } else if (field == "color") {
+        if (!readVec3(args, v)) return {kUsage};
+        if (std::min({v.x, v.y, v.z}) < 0) return {"a intensidade nao pode ser negativa"};
+        session.lightsOff.erase(name);  // dar uma cor nova acende a luz
+        *light->intensity = v;
+    } else {
+        return {kUsage};
+    }
+    return {"ok: " + describeLight(session, *light), true};
+}
+
 CommandResult cmdPick(Session& session, std::istringstream& args) {
     int column = 0, row = 0;
     if (!(args >> column >> row)) return {"uso: pick coluna linha   (0,0 = canto superior esquerdo)"};
     const auto result = pick(session.scene, session.camera, column, row, session.width, session.height);
     if (!result) return {"pixel (" + std::to_string(column) + ", " + std::to_string(row) + "): fundo"};
+    session.lastPick = result->point;
     char distance[32];
     std::snprintf(distance, sizeof(distance), "%.3f", result->distance);
     return {"pixel (" + std::to_string(column) + ", " + std::to_string(row) + "): \"" +
@@ -244,25 +460,32 @@ CommandResult cmdList(const Session& session) {
 CommandResult cmdInfo(const Session& session, std::istringstream& args) {
     std::string name;
     if (!(args >> name)) return {"uso: info <objeto>"};
-    const SceneObject* object = session.scene.find(name);
-    if (!object) return notFound(name);
-    return {"\"" + name + "\": caixa " + format(object->box.min) + " a " + format(object->box.max) +
-            ", centro " + format(centerOf(object->box))};
+    const auto target = resolve(session, name);
+    if (!target) return notFound(name);
+    return {"\"" + name + "\" (" + std::to_string(target->names.size()) + " peca(s)): caixa " +
+            format(target->box.min) + " a " + format(target->box.max) + ", centro " +
+            format(centerOf(target->box))};
 }
 
 }  // namespace
 
 std::string helpText() {
-    return "Comandos (rotacao, escala e cisalhamento sao em torno do proprio objeto):\n"
+    return "Comandos (rotate, scale e shear usam o proprio objeto como referencia; para escolher\n"
+           "outro ponto, termine com: pivot px py pz  ou  pivot pick = ponto do ultimo pick):\n"
            "  list                               nomes dos objetos\n"
            "  info <obj>                         caixa envolvente do objeto\n"
            "  translate <obj> dx dy dz           translacao\n"
+           "  moveto <obj> x z | x y z           leva o centro da base ate o ponto\n"
            "  rotate <obj> x|y|z graus           rotacao em um eixo\n"
            "  rotate <obj> axis ax ay az graus   rotacao em eixo arbitrario, quaternio\n"
            "  scale <obj> s | sx sy sz           escala\n"
            "  shear <obj> xy|xz|yx|yz|zx|zy k    cisalhamento, so malhas\n"
            "  mirror <obj> px py pz nx ny nz     espelho no plano ponto+normal\n"
-           "  pick coluna linha                  objeto no pixel\n"
+           "  color <obj> r g b                  cor, de 0 a 1\n"
+           "  light [<luz> ...]                  lista as luzes\n"
+           "  light <luz>|all on|off             acende ou apaga\n"
+           "  light <luz> pos|dir|color x y z    muda a luz; cutoff graus | exp n = cone da spot\n"
+           "  pick coluna linha                  objeto e ponto 3D no pixel\n"
            "  camera [eye|at|up x y z | d v | window xmin xmax ymin ymax]  \n"
            "  zoom fator                         < 1 zoom in, > 1 zoom out\n"
            "  projection perspective|ortho|oblique [angulo fator]  \n"
@@ -277,6 +500,9 @@ CommandResult execute(Session& session, const std::string& line) {
     if (!(args >> command) || command[0] == '#') return {};
 
     if (command == "translate") return cmdTranslate(session, args);
+    if (command == "moveto") return cmdMoveTo(session, args);
+    if (command == "color") return cmdColor(session, args);
+    if (command == "light") return cmdLight(session, args);
     if (command == "rotate") return cmdRotate(session, args);
     if (command == "scale") return cmdScale(session, args);
     if (command == "shear") return cmdShear(session, args);

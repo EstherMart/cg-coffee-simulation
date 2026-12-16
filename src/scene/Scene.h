@@ -47,6 +47,9 @@ public:
     // Aplica `m` na forma do objeto e recalcula a caixa envolvente.
     TransformResult transformObject(const std::string& name, const Mat4& m);
 
+    // Troca o material do objeto; false se nao houver objeto com esse nome.
+    bool setMaterial(const std::string& name, const Material& material);
+
     // Percorre os objetos na ordem em que foram adicionados, somente leitura.
     void forEachObject(const std::function<void(const SceneObject&)>& visit) const;
 

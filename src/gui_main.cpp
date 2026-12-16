@@ -94,7 +94,10 @@ void mouse(int button, int state, int x, int y) {
     if (button != GLUT_LEFT_BUTTON || state != GLUT_DOWN) return;
     const auto hit = pick(gSession->scene, gSession->camera, x, y, gSession->width, gSession->height);
     gSelected = hit ? hit->name : "";
-    std::cout << (hit ? "pick: \"" + hit->name + "\"" : "pick: fundo") << "\n> " << std::flush;
+    // Mesmo comando do terminal: mostra nome e ponto 3D, e guarda o ponto para `pivot pick`.
+    std::cout << "pick: "
+              << execute(*gSession, "pick " + std::to_string(x) + " " + std::to_string(y)).message
+              << "\n> " << std::flush;
     glutSetWindowTitle(hit ? ("Cafeteria - " + hit->name).c_str() : "Cafeteria");
     refresh();
 }

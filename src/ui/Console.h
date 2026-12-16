@@ -1,5 +1,7 @@
 #pragma once
 #include <iosfwd>
+#include <map>
+#include <optional>
 #include <string>
 
 #include "camera/Camera.h"
@@ -12,6 +14,8 @@ struct Session {
     int width = 500;
     int height = 500;
     std::string outputPath = "output/interativo.png";
+    std::optional<Vec3> lastPick = std::nullopt;  // ponto do ultimo pick, para `pivot pick`
+    std::map<std::string, Color> lightsOff = {};  // luzes apagadas e a intensidade que tinham
 };
 
 // Resposta a um comando: texto para o usuario e o que fazer em seguida.

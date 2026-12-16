@@ -53,3 +53,12 @@ TransformResult Scene::transformObject(const std::string& name, const Mat4& m) {
     }
     return TransformResult::NotFound;
 }
+
+bool Scene::setMaterial(const std::string& name, const Material& material) {
+    for (auto& object : objects_) {
+        if (object->name != name) continue;
+        object->material = material;
+        return true;
+    }
+    return false;
+}

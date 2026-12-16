@@ -40,6 +40,101 @@ void rotateUsesTheObjectCenterAsPivot() {
     CHECK(execute(session, "rotate box axis 1 1 0 45").rerender);
 }
 
+// Porta girando pela dobradica: com pivo no canto (1, 1, 1), o cubo [1,2]^3 girado 90 graus
+// em y (+z vai para +x, +x vai para -z) ocupa x em [1, 2] e z em [0, 1].
+void rotateAcceptsAChosenPivot() {
+    Session session = smallSession();
+    CHECK(execute(session, "rotate box y 90 pivot 1 1 1").rerender);
+    CHECK_NEAR(session.scene.find("box")->box.min.x, 1.0);
+    CHECK_NEAR(session.scene.find("box")->box.min.z, 0.0);
+    CHECK_NEAR(session.scene.find("box")->box.max.z, 1.0);
+
+    Session byAxis = smallSession();
+    CHECK(execute(byAxis, "rotate box axis 0 1 0 90 pivot 1 1 1").rerender);
+    CHECK_NEAR(byAxis.scene.find("box")->box.min.z, 0.0);
+}
+
+void scaleAndShearAcceptAChosenPivot() {
+    Session session = smallSession();
+    CHECK(execute(session, "scale box 2 pivot 1 1 1").rerender);
+    CHECK_NEAR(session.scene.find("box")->box.min.x, 1.0);
+    CHECK_NEAR(session.scene.find("box")->box.max.x, 3.0);
+
+    Session sheared = smallSession();
+    CHECK(execute(sheared, "shear box xy 1 pivot 1 2 1").rerender);  // topo parado, base desliza
+    CHECK_NEAR(sheared.scene.find("box")->box.min.x, 0.0);
+    CHECK_NEAR(sheared.scene.find("box")->box.max.x, 2.0);
+}
+
+void pivotPickUsesTheLastPickedPoint() {
+    Session session = smallSession();
+    CHECK(contains(execute(session, "rotate box y 90 pivot pick").message, "faca um pick"));
+    execute(session, "pick 5 5");  // frente da bola: (2, 2, 2.5)
+    CHECK(session.lastPick.has_value());
+    CHECK_NEAR(session.lastPick->z, 2.5);
+    CHECK(contains(execute(session, "rotate box y 90 pivot pick").message, "pivo (2.000, 2.000, 2.500)"));
+    CHECK(contains(execute(session, "rotate box y 90 pivot 1 2").message, "uso do pivo"));
+    CHECK(contains(execute(session, "rotate box y 90 pivot").message, "uso do pivo"));
+}
+
+void moveToPutsTheBaseCenterOnThePoint() {
+    Session session = smallSession();
+    CHECK(execute(session, "moveto box 4 5").rerender);  // x z: altura mantida
+    CHECK_NEAR(session.scene.find("box")->box.min.x, 3.5);
+    CHECK_NEAR(session.scene.find("box")->box.min.y, 1.0);
+    CHECK_NEAR(session.scene.find("box")->box.min.z, 4.5);
+    CHECK(execute(session, "moveto box 4 0.1 5").rerender);
+    CHECK_NEAR(session.scene.find("box")->box.min.y, 0.1);
+    CHECK(contains(execute(session, "moveto box 4").message, "uso:"));
+    CHECK(contains(execute(session, "moveto box 4 a 5").message, "uso:"));
+}
+
+void colorChangesTheMaterialAndKeepsTheAmbientRatio() {
+    Session session = smallSession();
+    session.scene.setMaterial("ball", {{0.2, 0.2, 0.2}, {0.4, 0.4, 0.4}, {1, 1, 1}, 9});
+    CHECK(execute(session, "color ball 0 0 1").rerender);
+    const Material& material = session.scene.find("ball")->material;
+    CHECK_NEAR(material.kd.x, 0.0);
+    CHECK_NEAR(material.kd.z, 1.0);
+    CHECK_NEAR(material.ka.z, 0.5);
+    CHECK_NEAR(material.ks.x, 1.0);
+    CHECK(!execute(session, "color ball 0 0 255").rerender);
+    CHECK(!execute(session, "color ghost 0 0 1").rerender);
+}
+
+void lightCommandsChangeAndSwitchLights() {
+    Session session = smallSession();
+    session.scene.lights.push_back({{1, 5, 1}, {0.5, 0.5, 0.5}});
+    session.scene.directionalLights.push_back({{0, -1, 0}, {0.3, 0.3, 0.3}});
+    session.scene.spotLights.push_back({{2, 5, 2}, {0, -1, 0}, 40, 6, {0.4, 0.4, 0.4}});
+    CHECK(contains(execute(session, "light").message, "4 luzes"));
+
+    CHECK(execute(session, "light spot_1 pos 1 2 3").rerender);
+    CHECK_NEAR(session.scene.spotLights[0].position.z, 3.0);
+    CHECK(execute(session, "light spot_1 cutoff 15").rerender);
+    CHECK_NEAR(session.scene.spotLights[0].cutoffDegrees, 15.0);
+    CHECK(execute(session, "light spot_1 exp 1").rerender);
+    CHECK_NEAR(session.scene.spotLights[0].exponent, 1.0);
+    CHECK(execute(session, "light dir_1 dir 1 -1 0").rerender);
+    CHECK_NEAR(session.scene.directionalLights[0].direction.x, 1.0);
+
+    // Campos que o tipo de luz nao tem, e valores invalidos, sao explicados.
+    CHECK(contains(execute(session, "light dir_1 pos 1 1 1").message, "nao tem posicao"));
+    CHECK(contains(execute(session, "light point_1 dir 1 1 1").message, "nao tem direcao"));
+    CHECK(contains(execute(session, "light point_1 cutoff 10").message, "nao tem cone"));
+    CHECK(!execute(session, "light spot_1 cutoff 120").rerender);
+    CHECK(contains(execute(session, "light spot_9 off").message, "nao existe"));
+
+    // Apagar duas vezes nao perde a intensidade original.
+    CHECK(execute(session, "light point_1 off").rerender);
+    execute(session, "light all off");
+    CHECK_NEAR(session.scene.lights[0].intensity.x, 0.0);
+    CHECK_NEAR(session.scene.ambientLight.x, 0.0);
+    execute(session, "light all on");
+    CHECK_NEAR(session.scene.lights[0].intensity.x, 0.5);
+    CHECK_NEAR(session.scene.ambientLight.x, 0.2);
+}
+
 void shearOnSphereIsExplainedNotApplied() {
     Session session = smallSession();
     const CommandResult result = execute(session, "shear ball xy 0.5");
@@ -86,6 +181,12 @@ void groupByPrefixMovesEveryPart() {
 int main() {
     translateMovesTheObjectAndAsksForRender();
     rotateUsesTheObjectCenterAsPivot();
+    rotateAcceptsAChosenPivot();
+    scaleAndShearAcceptAChosenPivot();
+    pivotPickUsesTheLastPickedPoint();
+    moveToPutsTheBaseCenterOnThePoint();
+    colorChangesTheMaterialAndKeepsTheAmbientRatio();
+    lightCommandsChangeAndSwitchLights();
     shearOnSphereIsExplainedNotApplied();
     leavingTheFirstOctantIsWarned();
     badInputGivesUsageInsteadOfCrashing();

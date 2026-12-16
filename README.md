@@ -97,18 +97,23 @@ Cada comando que muda a cena regrava `output/interativo.png`. Abra de novo a ima
 
 ```
 > translate stool_1 0.4 0 0          # move a banqueta 1 (perna + assento) 0.4 em x
-> rotate grinder_1 y 45              # gira o moedor 45° em torno do eixo y
+> moveto stool_2 5.5 0.9             # leva a banqueta 2 até x = 5.5, z = 0.9 (altura mantida)
+> rotate chair_2 y 45                # gira a cadeira 45° em y, em torno do próprio centro
+> rotate chair_2 y 45 pivot pick     # gira em torno do ponto do último pick (ou: pivot px py pz)
 > rotate table2_cup axis 1 1 0 30    # gira 30° em torno do eixo (1,1,0) (quatérnio)
 > scale sugar_bowl 1.5               # aumenta o açucareiro 1.5x
 > shear coffee_bag_2 xy 0.4          # cisalha um pacote de café
 > mirror stool_2 3.6 0 0 1 0 0       # espelha a banqueta 2 no plano x = 3.6
-> pick 250 250                       # qual objeto está no pixel (250, 250)
+> color chair_1 0 0 1                # pinta a cadeira de azul (r g b de 0 a 1)
+> light                              # lista as luzes com posição, direção e abertura
+> light spot_2 cutoff 15             # muda uma luz (também: pos, dir, exp, color, on, off)
+> pick 250 250                       # objeto e ponto 3D no pixel (250, 250)
 > zoom 0.5                           # zoom in (2 = zoom out)
 > view fuga2                         # troca para a vista com 2 pontos de fuga
 > camera eye 4 1.7 6                 # muda o Eye (também: at, up, d, window)
 ```
 
-- Rotação, escala e cisalhamento são feitos em torno do próprio objeto.
+- Rotação, escala e cisalhamento são feitos em torno do próprio objeto, a menos que o comando termine com `pivot px py pz` ou `pivot pick`.
 - Um nome sem correspondência exata pega o grupo de peças com o mesmo prefixo (`stool_1` → `stool_1_leg` e `stool_1_seat`).
 - Use `list` para ver os nomes.
 
@@ -122,7 +127,7 @@ Cada comando que muda a cena regrava `output/interativo.png`. Abra de novo a ima
 A janela pode ser aumentada arrastando a borda. A cena é renderizada de novo no tamanho novo.
 Lista de objetos e comandos prontos para apresentar: seção 6 de [`docs/ARGUICAO.md`](docs/ARGUICAO.md).
 
-- **Clique:** pick (o objeto fica destacado em amarelo).
+- **Clique:** pick (mostra nome e ponto 3D no terminal e destaca o objeto em amarelo).
 - **`1`–`8`:** vistas.
 - **`+` / `-`:** zoom.
 - **`p` / `o` / `b`:** perspectiva, ortográfica e oblíqua.

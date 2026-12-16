@@ -196,11 +196,12 @@ virada para o lado do observador.
 ## 5. Interatividade
 - **Pick (5.1)** (`src/ui/Pick.*`): `pick(cena, câmera, coluna, linha, ...)` lança **o mesmo raio
   primário** do render pelo pixel e devolve nome, ponto e distância (`std::optional`, sem
-  exceção). No terminal, use `pick 250 250`. Na janela, clique: o objeto escolhido fica
-  destacado em amarelo.
+  exceção). No terminal, use `pick 250 250`. Na janela, clique: o nome e o ponto 3D aparecem no
+  terminal e o objeto escolhido fica destacado em amarelo.
 - **Interface (5.2):**
   - **Terminal** (`src/ui/Console.*`, `./build/coffee --interactive`): comandos de texto para
-    transformar objetos, mudar a câmera ou a projeção, trocar de vista e fazer pick. Cada
+    transformar objetos (com ponto de referência opcional, `pivot`), mover para um ponto (`moveto`),
+    mudar cor (`color`), luzes (`light`), câmera e projeção, trocar de vista e fazer pick. Cada
     mudança regrava `output/interativo.png`. A lógica (`execute`) é separada da entrada e saída,
     por isso tem teste (`tests/test_console.cpp`).
   - **Janela** (`src/gui_main.cpp`, `./build/coffee_gui [tamanho]`): GLUT exibe a imagem. Ela

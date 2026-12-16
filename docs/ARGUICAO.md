@@ -164,12 +164,16 @@ cmake -S . -B build && cmake --build build      # compila coffee, coffee_gui (se
 Exemplos no terminal interativo:
 ```
 > translate stool_1 0.4 0 0        # translação do grupo stool_1_* (perna + assento)
-> rotate grinder_1 y 45            # rotação em y em torno do centro do moedor
+> moveto stool_2 5.5 0.9           # leva o centro da base até o ponto (altura mantida)
+> rotate chair_2 y 45              # rotação em y em torno do centro da cadeira
+> rotate chair_2 y 45 pivot pick   # rotação em torno do ponto do último pick
 > rotate table2_cup axis 1 1 0 30  # eixo arbitrário (quatérnio)
 > scale sugar_bowl 1.5             # escala uniforme em torno da base
 > shear coffee_bag_2 xy 0.4        # cisalhamento (só malha)
 > mirror stool_2 3.6 0 0 1 0 0     # espelho no plano x = 3.6
 > pick 250 250                     # objeto no centro da imagem
+> color chair_1 0 0 1              # troca a cor (kd e ka)
+> light spot_2 cutoff 15           # muda uma luz; `light` lista todas
 > zoom 0.5 / zoom 2                # zoom in / zoom out
 > projection ortho / view obliqua
 ```
@@ -197,7 +201,9 @@ Exemplos no terminal interativo:
 - **Cisalhamento e escala não uniforme só funcionam em malha** (veja a coluna "Tipo"). Em
   esfera, cilindro ou cone o terminal recusa e explica. Isso é bom para mostrar na arguição.
 - **Luzes não são objetos:** mover `pendant_1` ou `lamp` move a cúpula, o cabo e a lâmpada, mas a
-  luz spot ou pontual continua no mesmo lugar.
+  luz spot ou pontual continua no mesmo lugar. Para mover a luz, use `light spot_1 pos x y z`.
+- **Lâmpada "acesa":** `light point_2 off` apaga a luz da luminária, mas a esfera `lamp_bulb` continua
+  clara, porque o `ka` dela é alto (emissivo). O que some é a iluminação em volta.
 - **Valores pequenos:** a sala tem 6 m × 6 m × 3 m. Translações de 0.2 a 0.5 e rotações de 15° a 45°
   ficam visíveis sem jogar o objeto para dentro da parede.
 - Se o terminal avisar `saiu do primeiro octante`, desfaça com o valor oposto (por exemplo,
@@ -232,7 +238,7 @@ Tipo: **M** = malha, **E** = esfera, **Ci** = cilindro, **Co** = cone.
 
 ### Translação e rotação: exemplos prontos
 Translação: `translate <nome> dx dy dz` (em metros). Rotação: `rotate <nome> x|y|z graus`, ou
-`rotate <nome> axis ax ay az graus` (quatérnio). Toda rotação é em torno do centro do próprio objeto.
+`rotate <nome> axis ax ay az graus` (quatérnio). Sem `pivot`, a rotação é em torno do centro do próprio objeto.
 
 ```
 # translação
@@ -244,7 +250,6 @@ translate sugar_bowl 0 0.2 0       # açucareiro "flutuando" 20 cm (mostra a som
 
 # rotação em um eixo
 rotate chair_2 y 45                # cadeira gira 45° em torno do eixo vertical
-rotate grinder_1 y 90              # moedor gira em y
 rotate coffee_bag_1 z 30           # pacote inclina em z
 rotate tray x -20                  # bandeja inclina em x
 
@@ -253,6 +258,11 @@ rotate table2_cup axis 1 1 0 30
 rotate menu_board axis 0 1 1 25
 rotate chair_1 axis 1 0 1 15
 
+# rotação fora do próprio centro: T(p) · R · T(-p), com o p escolhido
+rotate chair_2 y 45 pivot 2.128 0.1 2.332   # pela quina, como uma porta na dobradiça
+pick 180 290                                # escolhe um ponto na imagem (ou clique na janela)...
+rotate chair_2 y 45 pivot pick              # ...e gira em torno dele
+
 # os outros, para completar
 scale sugar_bowl 1.5               # escala uniforme (qualquer forma)
 scale coffee_bag_2 1 1.5 1         # escala não uniforme (só malha)
@@ -260,6 +270,33 @@ shear chair_1 xy 0.3               # cisalhamento (só malha)
 shear table2_top xy 0.3            # recusado: cilindro
 mirror stool_2 3.6 0 0 1 0 0       # espelho no plano x = 3.6
 ```
+
+### Ponto de referência, cor e luzes
+- **`pivot`:** `rotate`, `scale` e `shear` aceitam no fim `pivot px py pz` ou `pivot pick` (o ponto do
+  último pick ou clique). A conta é `translate(p) * M * translate(-p)`, em `around()`
+  (`src/ui/Console.cpp`); com eixo arbitrário, quem faz isso é `rotateAround()`. As coordenadas das
+  quinas saem de `info <nome>`, que também aceita grupo.
+- **Objeto simétrico:** girar banqueta ou moedor em y não muda a imagem. Use a cadeira ou um pacote.
+- **`moveto <nome> x z`:** leva o centro da base até o ponto sem mudar a altura, então o objeto continua
+  colado no chão. Com `x y z`, a altura também muda. O piso está em y = 0.1.
+- **`color <nome> r g b`:** troca `kd` e ajusta `ka` na mesma proporção. Não mexe no brilho (`ks`).
+- **`light`:** lista as luzes. Os nomes são:
+
+| Nome | Luz | Aceita |
+|------|-----|--------|
+| `ambient` | ambiente | `color` |
+| `point_1`, `point_2` | pontuais: teto e luminária da mesa | `pos`, `color` |
+| `dir_1` | sol pela janela | `dir`, `color` |
+| `spot_1..3` | pendentes sobre o balcão | `pos`, `dir`, `cutoff`, `exp`, `color` |
+
+```
+light dir_1 dir 1 -0.4 -0.6        # sol em outra direção: as sombras mudam
+light dir_1 pos 1 1 1              # recusado: luz direcional não tem posição
+light spot_2 pos 2 2.8 3.3         # leva a spot para cima da mesa da esquerda
+light spot_2 cutoff 15             # fecha o cone (meia-abertura)
+light point_1 off / light all on   # apaga uma / acende todas
+```
+Todas aceitam `on` e `off`. Apagar é pôr a intensidade em zero; o valor antigo volta com `on`.
 
 ## 7. Como pedir ajuda em prompts futuros
 - *"Leia docs/REQUISITOS.md e docs/ARGUICAO.md e simule uma arguição sobre transformações, com 8 perguntas e correção."*

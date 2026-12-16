@@ -8,8 +8,17 @@ camera
 # 1.4.1 Translacao: move a banqueta 1 (perna + assento) 0.4 em x
 translate stool_1 0.4 0 0
 
-# 1.4.2 Rotacao em um eixo: gira o moedor 1 45 graus em y
-rotate grinder_1 y 45
+# Mover para um ponto exato: banqueta 2 no canto do fundo, a direita (x z; altura mantida)
+moveto stool_2 5.5 0.9
+moveto stool_2 3.2 2.0
+
+# 1.4.2 Rotacao em um eixo: cadeira 2 gira 45 graus em y, em torno do proprio centro
+rotate chair_2 y 45
+rotate chair_2 y -45
+
+# 1.4.2 Rotacao fora do proprio centro: a mesma cadeira gira pela quina, como uma porta
+rotate chair_2 y 45 pivot 2.128 0.1 2.332
+rotate chair_2 y -45 pivot 2.128 0.1 2.332
 
 # 1.4.2 Rotacao em eixo arbitrario (quaternio): xicara da mesa em torno de (1,1,0)
 rotate table2_cup axis 1 1 0 30
@@ -24,7 +33,17 @@ shear sugar_bowl xy 0.4
 # 1.4.5 Espelho: banqueta 2 espelhada no plano x = 3.6
 mirror stool_2 3.6 0 0 1 0 0
 
-# 5.1 Pick: objeto no centro da imagem
+# Cor: cadeira 1 azul
+color chair_1 0 0 1
+
+# 1.5 Luzes: lista, sol em outra direcao, spot mais fechada, apagar e acender
+light
+light dir_1 dir 1 -0.4 -0.6
+light spot_2 cutoff 15
+light all off
+light all on
+
+# 5.1 Pick: objeto no centro da imagem (nome e ponto 3D)
 pick 250 250
 
 # 3.1.1 Zoom in e zoom out
